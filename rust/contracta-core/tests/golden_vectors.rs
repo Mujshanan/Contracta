@@ -384,3 +384,43 @@ fn rust_verified_contract_ast_is_detached_from_verifier_state() {
         "mutating a returned AST must not mutate verifier-owned state"
     );
 }
+
+
+#[test]
+fn rust_v2_consumes_shared_seeded_boundary_corpus_with_exact_categories() {
+    let root = "../../fixtures/v2/golden";
+    let vectors: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/seeded-boundary-vectors.json")).unwrap()
+    ).unwrap();
+    assert_eq!(vectors["profile"], "contracta.v2.seeded-boundary-vectors");
+    assert_eq!(vectors["generator"], "xorshift32");
+    assert_eq!(vectors["seed"], 1831565813u64);
+
+    for length in vectors["document_lengths"].as_array().unwrap() {
+        let size = length.as_u64().unwrap() as usize;
+        let error = contracta_core::v2::parse_contract_body(&vec![b'x'; size])
+            .expect_err("oversized document must be rejected");
+        assert_eq!(error.code, "INPUT_LIMIT", "document length {size}");
+    }
+
+    let source = fs::read_to_string(format!("{root}/minimal.contracta")).unwrap();
+    let manifest = fs::read(format!("{root}/minimal.manifest.json")).unwrap();
+    let golden: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/golden-vectors.json")).unwrap()
+    ).unwrap();
+    let pin = golden["trust_pin"].as_str().unwrap();
+
+    for length in vectors["signature_hex_lengths"].as_array().unwrap() {
+        let size = length.as_u64().unwrap() as usize;
+        let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+        let signature_line = lines.iter_mut()
+            .find(|line| line.starts_with("sig: ed25519:"))
+            .expect("signed fixture must have a signature trailer");
+        *signature_line = format!("sig: ed25519:{}", "0".repeat(size));
+        let mutated = format!("{}\n", lines.join("\n"));
+        let error = contracta_core::v2::verify_signed_contract(
+            mutated.as_bytes(), &manifest, pin, None
+        ).expect_err("wrong signature encoding length must be rejected");
+        assert_eq!(error.code, "TRAILER_ENCODING", "signature hex length {size}");
+    }
+}
