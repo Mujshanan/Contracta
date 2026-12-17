@@ -76,6 +76,15 @@ def canonical_root_transition_bytes(transition: dict[str, object]) -> bytes:
     ).encode("utf-8")
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def verify_root_transition(
     envelope_bytes: bytes,
     *,
@@ -105,7 +114,10 @@ def verify_root_transition(
         return abstain("invalid current root epoch")
 
     try:
-        raw = json.loads(envelope_bytes.decode("utf-8", errors="strict"))
+        raw = json.loads(
+            envelope_bytes.decode("utf-8", errors="strict"),
+            object_pairs_hook=_unique_object,
+        )
         if type(raw) is not dict or set(raw) != {
             "transition", "authorization_signature", "successor_proof"
         }:
@@ -143,6 +155,8 @@ def verify_root_transition(
             r"[0-9a-fA-F]{64}", authorization_key_hex
         ):
             return abstain("recovery requires an out-of-band pinned recovery authority")
+        if hashlib.sha256(bytes.fromhex(authorization_key_hex)).hexdigest() == old_fingerprint:
+            return abstain("recovery authority must be independent of the current root")
 
     try:
         Ed25519PublicKey.from_public_bytes(
@@ -168,31 +182,6 @@ def verify_root_transition(
         mode=mode,
         digest_sha256=digest,
         reason="root transition cryptographically verified",
-    )
-
-
-def apply_root_transition(
-    envelope_bytes: bytes,
-    *,
-    store: SQLitePolicyStateStore,
-    expected_policy_id: str,
-    recovery_authority_public_key_hex: str | None = None,
-) -> RootTransition:
-    """Verify against stored state and atomically append the root transition."""
-    try:
-        state = store.read_state(expected_policy_id)
-        root_state = store.read_root_state(expected_policy_id)
-    except (PolicyStateError, ValueError):
-        return RootTransition(RootTransitionVerdict.ABSTAIN, reason="trusted state unavailable")
-    if state is None or root_state is None:
-        return RootTransition(RootTransitionVerdict.ABSTAIN, reason="policy state is not initialized")
-    current_root, sequence, _policy_digest = state
-    root_epoch, _last_transition = root_state
-    # The store contains only the root fingerprint. The caller must provide the
-    # exact public key pinned out-of-band; the fingerprint binds it to storage.
-    return RootTransition(
-        RootTransitionVerdict.ABSTAIN,
-        reason="apply_root_transition requires current root public key material; use apply_root_transition_with_current_key",
     )
 
 
@@ -235,6 +224,7 @@ def apply_root_transition_with_current_key(
             policy_id=expected_policy_id,
             expected_sequence=sequence,
             expected_root_fingerprint=stored_fingerprint,
+            expected_root_epoch=root_epoch,
             next_root_fingerprint=verified.next_root_fingerprint_sha256,
             next_root_epoch=verified.root_epoch,
             transition_digest=verified.digest_sha256,
