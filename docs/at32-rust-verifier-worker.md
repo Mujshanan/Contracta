@@ -35,12 +35,12 @@ The worker accepts one bounded JSON request on stdin. It contains only lowercase
 - `checkpoint_hex`
 - `source_attestations_hex` (array)
 
-It does **not** accept trust fingerprints, source policies, evaluator allowlists, current time, or ledger path from the request. These come from the separately provisioned trust configuration. The configuration is a bounded regular non-symlink file, strict typed JSON, and must be canonical compact JSON. The ledger path must be absolute.
+It does **not** accept trust fingerprints, source policies, evaluator allowlists, current time, or ledger path from the request. These come from the separately provisioned trust configuration. The configuration is a bounded regular non-symlink file, strict typed JSON, and must be canonical compact JSON. The ledger path must be absolute. The Linux socket mode also requires an explicit `allowed_client_uids` array; peer UIDs are checked using kernel-provided `SO_PEERCRED`.
 
 Example configuration shape (values below are placeholders, not usable trust pins):
 
 ```json
-{"contract_signer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","authorizer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","checkpoint_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","allowed_evaluator_versions":["contracta.v2.evaluator.v1"],"evaluator_semantic_version":"contracta.v2.evaluator.v1","source_policies":[{"source_id":"sensor-A","fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","quantities":{"displacement":["mm"]},"allowed_methods":["method-v1"],"allowed_calibration_digests":["sha256:REPLACE_WITH_64_LOWERCASE_HEX"],"expected_nonce":"CHALLENGE_FROM_TRUSTED_ISSUER","max_age_seconds":300,"future_skew_seconds":5}],"nonce_ledger_path":"/var/lib/contracta/nonces.sqlite"}
+{"contract_signer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","authorizer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","checkpoint_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","allowed_evaluator_versions":["contracta.v2.evaluator.v1"],"evaluator_semantic_version":"contracta.v2.evaluator.v1","source_policies":[{"source_id":"sensor-A","fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","quantities":{"displacement":["mm"]},"allowed_methods":["method-v1"],"allowed_calibration_digests":["sha256:REPLACE_WITH_64_LOWERCASE_HEX"],"expected_nonce":"CHALLENGE_FROM_TRUSTED_ISSUER","max_age_seconds":300,"future_skew_seconds":5}],"nonce_ledger_path":"/var/lib/contracta/nonces.sqlite","allowed_client_uids":[1001]}
 ```
 
 Invoke it as:
@@ -64,7 +64,7 @@ The worker binary alone is **not** a security boundary if an untrusted caller ca
 7. Use a trusted OS clock. Clock rollback and host compromise remain deployment risks; a hardware-backed trusted timestamp service is not implemented.
 8. Treat a committed nonce as consumed even if the response is lost; obtain a new challenge rather than replaying it.
 
-The current worker is a one-request stdin/stdout process intended to sit behind such a supervisor. A production Unix-socket daemon, peer authentication, service manager unit, key rotation/revocation workflow, and deployment hardening are still outstanding. Do not claim that merely spawning this binary from Python isolates it if both processes run under the same account and the caller can control the arguments or trust files.
+The binary supports both one-request stdin/stdout mode and a Linux Unix-domain-socket service mode. The socket mode uses kernel peer credentials (`SO_PEERCRED`) and allows only UIDs listed in the trusted configuration. Start it with `contracta-verifier --serve --trust-config /etc/contracta/trust.json --socket /run/contracta/verifier.sock`. Clients send one bounded JSON request, then close their write side to delimit the request; the server returns one JSON response. The socket is created with mode `0660`. The parent directory, group ownership, service identity, and UID allowlist must be configured by the operator. The socket server is a security boundary only when its config, ledger, executable, and parent directory are protected and clients cannot launch another worker with different config. Rate/CPU/memory limits and service-manager sandboxing remain deployment responsibilities.
 
 ## Verification coverage
 
@@ -77,3 +77,32 @@ Rust tests cover persistence across reopening the database, source-scoped nonce 
 - Nonce challenge issuance and trusted source-policy rotation remain external responsibilities.
 - The Python verifier remains a conformance/reference implementation and is not authorized to issue a security capability against hostile same-process code.
 - Independent security review and deployment penetration testing remain mandatory.
+
+## Example systemd service profile (operator adaptation required)
+
+```ini
+[Unit]
+Description=Contracta trusted verifier
+After=local-fs.target
+
+[Service]
+Type=simple
+User=contracta
+Group=contracta
+RuntimeDirectory=contracta
+RuntimeDirectoryMode=0750
+ExecStart=/usr/local/bin/contracta-verifier --serve --trust-config /etc/contracta/trust.json --socket /run/contracta/verifier.sock
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/contracta /run/contracta
+MemoryMax=256M
+CPUQuota=100%
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The example is a starting point, not a verified deployment manifest. Set `allowed_client_uids` to the exact client service UID(s), ensure the socket group permits only those clients, and ensure `/etc/contracta`, `/var/lib/contracta`, and `/run/contracta` have correct ownership and permissions. Do not add a broad UID such as `0` unless root is intentionally the only authorized client.
