@@ -140,3 +140,23 @@ Recovery requires a separately provisioned recovery authority. The transition da
 | ANCHOR-012 | test-only in-memory anchor used | no production security claim | test boundary |
 
 The in-memory test double validates coordinator behavior only. It does not satisfy external independence, authenticated transport, protected credentials, hardware-backed monotonicity, or rollback-resistant failover.
+
+
+## AWS DynamoDB provider conformance catalogue
+
+| ID | Condition | Required result | Layer |
+|---|---|---|---|
+| AWS-ANCHOR-001 | initial provision for an absent policy ID | generation 1 created by conditional PutItem | bootstrap |
+| AWS-ANCHOR-002 | repeated or concurrent provision | exactly one provision succeeds | bootstrap race |
+| AWS-ANCHOR-003 | read an existing item | strongly consistent GetItem; exact canonical state/digest verified | read integrity |
+| AWS-ANCHOR-004 | two writers use the same generation and digest | exactly one conditional UpdateItem succeeds | concurrency |
+| AWS-ANCHOR-005 | stale generation or stale digest | compare-and-set returns false; no mutation | replay/concurrency |
+| AWS-ANCHOR-006 | service outage, throttling, permission failure, or timeout | raise provider error; caller ABSTAINS; no local fallback | availability |
+| AWS-ANCHOR-007 | application-side stale backup | external generation/state differs; coordinator ABSTAINS | local rollback detection |
+| AWS-ANCHOR-008 | MRSC regional failover | read after failover observes the same latest generation | provider integration; live test required |
+| AWS-ANCHOR-009 | privileged restore/replacement of authoritative table | outside adapter guarantee; organization guardrail and independent root-of-trust required | privileged rollback |
+| AWS-ANCHOR-010 | malformed item, noncanonical state, or digest mismatch | provider error; caller ABSTAINS | integrity |
+| AWS-ANCHOR-011 | direct item mutation by non-writer principal | denied by anchor-account SCP | IAM/SCP deployment validation |
+| AWS-ANCHOR-012 | delete, restore, table update, or MRSC topology mutation by member-account principal | denied by anchor-account SCP | IAM/SCP deployment validation |
+
+The deterministic provider tests use a fake DynamoDB client and do not prove AWS service behavior. The regional failover test models two regional clients sharing one authoritative table state; it is not a live MRSC failover test. The privileged rollback test intentionally demonstrates that a sufficiently privileged actor can restore an old item and that the adapter cannot independently detect it. AWS Organizations/SCP administration and writer-role trust are therefore explicit trust assumptions. The SCP artifact requires validation in the target organization before deployment.
