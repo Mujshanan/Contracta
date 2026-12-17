@@ -288,12 +288,13 @@ fn action_verdict(action: Option<VerdictAction>) -> Verdict {
         VerdictAction::InvalidEvidence => Verdict::InvalidEvidence,
     }
 }
-pub fn evaluate(contract: &Contract, assessment: EvidenceAssessment) -> EvaluationResult {
+pub fn evaluate(contract: &Contract, assessment: EvidenceAssessment) -> Result<EvaluationResult, ContractaError> {
+    validate_contract(contract)?;
     if !assessment.well_formed {
-        return EvaluationResult { verdict: Verdict::InvalidEvidence, short_circuited: true, short_circuit_code: Some("INVALID_EVIDENCE"), triggered_rules: vec![], rule_outcomes: vec![] };
+        return Ok(EvaluationResult { verdict: Verdict::InvalidEvidence, short_circuited: true, short_circuit_code: Some("INVALID_EVIDENCE"), triggered_rules: vec![], rule_outcomes: vec![] });
     }
     if !assessment.in_envelope {
-        return EvaluationResult { verdict: Verdict::OutOfEnvelope, short_circuited: true, short_circuit_code: Some("OUT_OF_ENVELOPE"), triggered_rules: vec![], rule_outcomes: vec![] };
+        return Ok(EvaluationResult { verdict: Verdict::OutOfEnvelope, short_circuited: true, short_circuit_code: Some("OUT_OF_ENVELOPE"), triggered_rules: vec![], rule_outcomes: vec![] });
     }
     let mut outcomes = Vec::with_capacity(contract.rules.len());
     let mut triggered = Vec::new();
@@ -311,5 +312,5 @@ pub fn evaluate(contract: &Contract, assessment: EvidenceAssessment) -> Evaluati
         outcomes.push(RuleOutcome { rule: rule.name.clone(), predicate, verdict });
     }
     triggered.sort();
-    EvaluationResult { verdict: aggregate, short_circuited: false, short_circuit_code: None, triggered_rules: triggered, rule_outcomes: outcomes }
+    Ok(EvaluationResult { verdict: aggregate, short_circuited: false, short_circuit_code: None, triggered_rules: triggered, rule_outcomes: outcomes })
 }
