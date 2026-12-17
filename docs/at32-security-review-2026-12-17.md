@@ -1,6 +1,6 @@
 # AT-32 Security Review — 2026-12-17
 
-Status: **source-level adversarial review; remediation in progress; NOT security sign-off**  
+Status: **source-level adversarial review; prototype mitigations implemented and CI-verified; NOT independent security sign-off**  
 Branch: `contracta-v2/parser-catalog-alignment`  
 Scope: capability forgery, trust-pin substitution, evidence replay, cross-language verdict divergence.
 
@@ -48,7 +48,7 @@ The run/contract binding prevents simple cross-run substitution, but does not pr
 
 Python built a dictionary from source policies, silently keeping the **last** policy for a duplicate `source_id`. Rust selected the **first** matching policy. Conflicting duplicate entries could therefore cause Python and Rust to verify the same source attestation under different trust policy content.
 
-**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. Latest CI passed on `dec41b6d500b94644897b1ff74938e68afb5f03e` (Python: 60 tests; Rust: 43 tests across targets, including nonce-ledger and Linux peer-credential tests).
+**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. Latest CI passed on `e9a2963f5c5ebcdb39e675b941ab680b65e7669e` (Python: 60 tests; Rust: 48 tests across targets, including challenge lifecycle, authenticated IPC round-trip, and peer-UID denial tests).
 
 ### F-AT32-05 — Numeric and malformed-policy parity still needs a dedicated boundary catalogue
 
