@@ -290,7 +290,7 @@ impl VerifiedContract {
     pub fn canonical_bytes(&self) -> &[u8] { &self.canonical_ast }
 }
 
-fn parse_trailer(lines: &[&str]) -> Result<(&str, &str, &str, &str), V2Error> {
+fn parse_trailer<'a>(lines: &[&'a str]) -> Result<(&'a str, &'a str, &'a str, &'a str), V2Error> {
     if lines.len() != 4 { return err("TRAILER_SHAPE", "exactly four trailer lines are required"); }
     let hash = lines[0].strip_prefix("hash: ")
         .ok_or_else(|| V2Error::new("TRAILER_SHAPE", "expected hash trailer"))?;
