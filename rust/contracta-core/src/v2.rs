@@ -245,7 +245,7 @@ pub fn contract_digest(ast: &Value) -> Result<String, V2Error> {
 
 fn duplicate_top_level_json_key(raw: &[u8]) -> Option<String> {
     fn ws(raw: &[u8], i: &mut usize) {
-        while *i < raw.len() && matches!(raw[*i], b' ' | b'\\n' | b'\\r' | b'\\t') {
+        while *i < raw.len() && matches!(raw[*i], b' ' | b'\n' | b'\r' | b'\t') {
             *i += 1;
         }
     }
@@ -254,7 +254,7 @@ fn duplicate_top_level_json_key(raw: &[u8]) -> Option<String> {
         let mut j = i + 1;
         while j < raw.len() {
             match raw[j] {
-                b'\\\\' => j += 2,
+                b'\\' => j += 2,
                 b'"' => return Some(j + 1),
                 _ => j += 1,
             }
@@ -285,7 +285,7 @@ fn duplicate_top_level_json_key(raw: &[u8]) -> Option<String> {
             let byte = raw[i];
             if in_string {
                 if escaped { escaped = false; }
-                else if byte == b'\\\\' { escaped = true; }
+                else if byte == b'\\' { escaped = true; }
                 else if byte == b'"' { in_string = false; }
             } else {
                 match byte {
