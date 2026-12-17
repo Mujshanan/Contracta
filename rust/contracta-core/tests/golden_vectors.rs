@@ -230,10 +230,14 @@ fn rust_v2_verifies_shared_signed_contract_manifest_and_external_trust_pin() {
     ).unwrap_err();
     assert_eq!(error.code, "FINGERPRINT_MISMATCH");
 
-    let changed_manifest = manifest.iter().copied().collect::<Vec<_>>()
-        .windows(16).position(|w| w == b"fixture_generator").unwrap();
+    let original_generator = b"fixture_generator";
+    let changed_generator = b"changed_generator";
+    assert_eq!(original_generator.len(), changed_generator.len());
+    let changed_manifest = manifest.windows(original_generator.len())
+        .position(|w| w == original_generator).unwrap();
     let mut mutated_manifest = manifest.clone();
-    mutated_manifest[changed_manifest..changed_manifest + 16].copy_from_slice(b"other_generator");
+    mutated_manifest[changed_manifest..changed_manifest + original_generator.len()]
+        .copy_from_slice(changed_generator);
     let error = contracta_core::v2::verify_signed_contract(
         &source, &mutated_manifest, pin, None
     ).unwrap_err();
