@@ -39,11 +39,11 @@ def signed_document() -> str:
     )
     fingerprint = hashlib.sha256(public_key).hexdigest()
     trailer = (
-        "¶0.0 trailer\\n"
-        + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\\n"
-        + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\\n"
-        + "├── ¶0.3 pub := ed25519:" + public_key.hex() + "\\n"
-        + "└── ¶0.4 key := sha256:" + fingerprint + "\\n"
+        "¶0.0 trailer\n"
+        + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\n"
+        + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\n"
+        + "├── ¶0.3 pub := ed25519:" + public_key.hex() + "\n"
+        + "└── ¶0.4 key := sha256:" + fingerprint + "\n"
     )
     source = BASE.replace("END CONTRACT", trailer + "END CONTRACT")
     parsed = parse_contract(source)
@@ -52,13 +52,13 @@ def signed_document() -> str:
     digest = hashlib.sha256(canonical).hexdigest()
     signature = private_key.sign(canonical).hex()
     source = re.sub(
-        r"(¶0\\.1 hash := sha256:)[0-9a-fA-F]{64}",
+        r"(¶0\.1 hash := sha256:)[0-9a-fA-F]{64}",
         lambda match: match.group(1) + digest,
         source,
         count=1,
     )
     source = re.sub(
-        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        r"(¶0\.2 sig := ed25519:)[0-9a-fA-F]{128}",
         lambda match: match.group(1) + signature,
         source,
         count=1,
@@ -215,7 +215,7 @@ def test_independently_generated_ed25519_signature_verifies():
 def test_cryptographically_invalid_signature_is_rejected():
     source = signed_document()
     tampered = re.sub(
-        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        r"(¶0\.2 sig := ed25519:)[0-9a-fA-F]{128}",
         lambda match: match.group(1) + "00" * 64,
         source,
         count=1,
