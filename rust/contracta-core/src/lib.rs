@@ -318,3 +318,6 @@ pub fn evaluate(contract: &Contract, assessment: EvidenceAssessment) -> Result<E
     triggered.sort();
     Ok(EvaluationResult { verdict: aggregate, short_circuited: false, short_circuit_code: None, triggered_rules: triggered, rule_outcomes: outcomes })
 }
+
+/// Contracta v2 text-profile parser and canonical digest helpers.
+pub mod v2_text;

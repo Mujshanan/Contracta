@@ -15,19 +15,29 @@ The Core v1 wire contract is specified in [CONTRACTA_V1_SPEC.md](CONTRACTA_V1_SP
 
 ## Assurance outcomes
 
-- **PASS:** every required obligation has adequate evidence at the declared assurance level.
-- **FAIL:** a required obligation is demonstrably violated.
-- **ABSTAIN:** evidence is missing, inconclusive, unsupported, or numerically unreliable.
-- **OUT_OF_ENVELOPE:** evidence lies outside the trusted operating envelope.
-- **INVALID_EVIDENCE:** evidence or its structure is invalid.
+Core v1 retains its existing outcomes: PASS, FAIL, ABSTAIN, OUT_OF_ENVELOPE, and INVALID_EVIDENCE. Contracta v2 is a separate experimental profile with three runtime verdicts (PASS, FAIL, ABSTAIN) and an independent assurance grade. Neither profile silently reinterprets the other.
 
 A finite numerical experiment is not a proof of a universal contraction claim. Empirical evidence must never be promoted to certified proof.
 
 ## Development status
 
-Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement. The Rust Core has a compiling parser, static validator, and initial evaluator. A separate Python SC-01 reference now implements the five-section signed-contract parser, canonical AST digest, Ed25519 signing, and verification against an independently pinned fingerprint. This is not yet the complete Python Core evaluator. Lean proofs and the signed execution-chain protocol remain future milestones. The higher-level DSL syntax is also still evolving.
+Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement. The Rust Core has a compiling parser, static validator, and initial evaluator. A separate Python SC-01 reference implements a five-section signed-contract parser, canonical AST digest, Ed25519 signing, and verification against an independently pinned fingerprint. This is not yet the complete Python Core evaluator. Lean proofs and the signed execution-chain protocol remain future milestones. The higher-level DSL syntax is also still evolving.
 
-The proposed authorization and trust boundaries are documented in [the Contracta trust model and SC-01 protocol](docs/trust-model-and-sc01-protocol-v1.md). This document is a design proposal; it does not upgrade the experimental implementation to a normative or fully conforming protocol. The implementation choices and unresolved compatibility constraints are recorded in the [SC-01 protocol decision record](docs/sc01-protocol-decisions-v1.md).\n\nSee [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), the [error-handling contract](docs/error-handling.md), and the [fixed-point example](examples/fixed_point.contracta).
+The proposed authorization and trust boundaries are documented in [the Contracta trust model and SC-01 protocol](docs/trust-model-and-sc01-protocol-v1.md). This document is a design proposal; it does not upgrade the experimental implementation to a normative or fully conforming protocol. The implementation choices and unresolved compatibility constraints are recorded in the [SC-01 protocol decision record](docs/sc01-protocol-decisions-v1.md).
+
+## Contracta v2 foundation
+
+The v2 work is isolated from Core v1 and SC-01 v1:
+
+- [Contracta v2 protocol draft](docs/contracta-v2-protocol-draft.md)
+- [Candidate ASCII text grammar v1](docs/contracta-v2-grammar-v1.md)
+- [Candidate semantic AST v1](docs/contracta-v2-ast-v1.md)
+- [Foundational experiment plan A-D](docs/contracta-v2-experiment-plan.md)
+- [Permanent parser attack catalog](fixtures/v2/parser-attack-catalog.json)
+- [v2 signed golden source, manifest, AST, and digest vectors](fixtures/v2/golden/)
+- [v2 verdict and assurance-grade schema](schemas/verdict-v2.schema.json)
+
+A1-A3 have candidate grammar/AST documents and a signed synthetic golden vector. A Python v2 verifier and an initial Rust v2 text parser now consume the same signed-source golden fixture. Rust reproduces the canonical AST bytes and core/final contract digests; shared fixture mutations exercise matching rejection categories. Python additionally verifies the manifest, artifact digests, trust pin, and Ed25519 signature. Rust-side manifest/signature verification, full attack-catalog execution, deterministic evaluator, Lean correspondence, and sealed execution provenance remain outstanding. The grammar remains experimental, not normative. Neither implementation establishes measurement truth or executes the contract.
 
 ## Rust Core status
 

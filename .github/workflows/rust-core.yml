@@ -1,4 +1,4 @@
-name: Contracta Core
+name: Contracta Core and Python Conformance
 
 on:
   push:
@@ -44,7 +44,7 @@ jobs:
           python-version: "3.12"
       - name: Install package and SC-01 dependency
         run: python -m pip install -e .
-      - name: Run SC-01 tests
+      - name: Run Python v1 and v2 conformance tests
         env:
           PYTHONPATH: python
         run: python -m unittest discover -s python/tests -v
