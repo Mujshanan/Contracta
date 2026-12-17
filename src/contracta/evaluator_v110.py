@@ -100,6 +100,38 @@ def evaluate_contract(ast: Any, envelope: Any) -> dict[str, Any]:
     """
     validate_ast(ast)
 
+    definitions = ast["definitions"]
+    declarations = ast["evidence"]
+
+    # Complete execution-plan checks belong to static admission, before
+    # primitive evidence is inspected.
+    derived_ids = {d["id"] for d in declarations if d["kind"] == "derived"}
+    for precondition in definitions["preconditions"]:
+        if _references(precondition["predicate"]) & derived_ids:
+            raise ContractaError(f"PRECONDITION_DEPENDS_ON_DERIVED:{precondition['id']}")
+
+    declaration_ids = {d["id"] for d in declarations}
+    constant_ids = [c["id"] for c in definitions["constants"]]
+    if len(set(constant_ids)) != len(constant_ids) or declaration_ids.intersection(constant_ids):
+        raise ContractaError("DUPLICATE_CONSTANT_IDENTIFIER")
+    for section, items in (
+        ("precondition", definitions["preconditions"]),
+        ("rule", ast["rules"]),
+        ("guarantee", ast["guarantees"]),
+    ):
+        identifiers = [item["id"] for item in items]
+        if len(set(identifiers)) != len(identifiers):
+            raise ContractaError(f"DUPLICATE_{section.upper()}_IDENTIFIER")
+
+    for declaration in declarations:
+        if declaration["kind"] != "derived":
+            continue
+        actual = _references(declaration["expression"])
+        declared = set(declaration["dependencies"])
+        if actual != declared:
+            raise ContractaError(f"DEPENDENCY_SET_MISMATCH:{declaration['id']}")
+    derived_order = _topological_derived(declarations)
+
     try:
         admission = validate_evidence(ast, envelope)
     except ContractaError as exc:
@@ -113,9 +145,6 @@ def evaluate_contract(ast: Any, envelope: Any) -> dict[str, Any]:
         }
 
     values: dict[str, Any] = dict(admission.values)
-    definitions = ast["definitions"]
-    declarations = ast["evidence"]
-
     # Constants are evaluated in declaration order. Current 1.10 constants
     # may refer only to already-admitted evidence under the current AST typer.
     for constant in definitions["constants"]:
@@ -129,23 +158,6 @@ def evaluate_contract(ast: Any, envelope: Any) -> dict[str, Any]:
                 "matched_rule": None, "execution_status": "COMPLETED",
                 "env": values, "derived": {},
             }
-
-    # Preconditions must be decidable from admitted primitive evidence and
-    # constants; they cannot depend on values computed after the gate.
-    derived_ids = {d["id"] for d in declarations if d["kind"] == "derived"}
-    for precondition in definitions["preconditions"]:
-        if _references(precondition["predicate"]) & derived_ids:
-            raise ContractaError(f"PRECONDITION_DEPENDS_ON_DERIVED:{precondition['id']}")
-
-    # Static dependencies must describe the expression exactly; otherwise
-    # the topological order is not a trustworthy execution plan.
-    for declaration in declarations:
-        if declaration["kind"] != "derived":
-            continue
-        actual = _references(declaration["expression"])
-        declared = set(declaration["dependencies"])
-        if actual != declared:
-            raise ContractaError(f"DEPENDENCY_SET_MISMATCH:{declaration['id']}")
 
     expressions = [p["predicate"] for p in definitions["preconditions"]]
     expressions += [d["expression"] for d in declarations if d["kind"] == "derived"]
@@ -177,7 +189,7 @@ def evaluate_contract(ast: Any, envelope: Any) -> dict[str, Any]:
     # in original declaration order, as required by CLS-003.
     derived_values: dict[str, Any] = {}
     try:
-        for declaration in _topological_derived(declarations):
+        for declaration in derived_order:
             value = evaluate_expression(declaration["expression"], values)
             _check_value_size(value, declaration["id"])
             values[declaration["id"]] = value
