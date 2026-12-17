@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import replace
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -328,3 +329,36 @@ def test_trust_policy_rejects_duplicate_fingerprints():
     policy = _policy_for_signed_document(source)
     duplicate = TrustPolicy(policy.version, policy.policy_id, policy.keys * 2)
     assert evaluate_signer_trust(parse_contract(source), duplicate, "contract.verify") is TrustVerdict.ABSTAIN
+
+
+
+def test_signature_verifier_recomputes_canonical_bytes_and_digest():
+    result = parse_contract(signed_document())
+    assert result.ok and verify_trailer_signature(result)
+    assert not verify_trailer_signature(replace(result, canonical_bytes=b"forged"))
+    assert not verify_trailer_signature(replace(result, digest_sha256="00" * 32))
+
+
+def test_signature_verifier_rejects_forged_key_fingerprint_even_with_valid_signature():
+    result = parse_contract(signed_document())
+    assert result.ok
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    altered_nodes = tuple(
+        replace(node, text="key := sha256:" + "00" * 32)
+        if node.path == (0, 4) else node
+        for node in result.nodes
+    )
+    canonical = _canonical(altered_nodes, result.contract_id)
+    signature = private_key.sign(canonical).hex()
+    altered_nodes = tuple(
+        replace(node, text="sig := ed25519:" + signature)
+        if node.path == (0, 2) else node
+        for node in altered_nodes
+    )
+    forged = replace(
+        result,
+        nodes=altered_nodes,
+        canonical_bytes=canonical,
+        digest_sha256=hashlib.sha256(canonical).hexdigest(),
+    )
+    assert not verify_trailer_signature(forged)
