@@ -14,7 +14,7 @@ fn parse_nat(v: &Value) -> Result<u64, ExecutionLogError> {
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) || (s.len() > 1 && s.starts_with('0')) { return reject("EVAL_EVIDENCE_ENCODING", "noncanonical nat evidence"); }
     s.parse().map_err(|_| ExecutionLogError { code: "EVAL_EVIDENCE_ENCODING", message: "nat evidence exceeds u64".into() })
 }
-fn validated_evidence(ast: &Value, claims: &[Value], digest: &str, now: i64) -> Result<std::collections::BTreeMap<String, u64>, ExecutionLogError> {
+fn validated_evidence(ast: &Value, claims: &[Value], digest: &str, run_id: &str, now: i64) -> Result<std::collections::BTreeMap<String, u64>, ExecutionLogError> {
     let decls = ast["evidence"].as_array().ok_or_else(|| ExecutionLogError { code: "EVAL_CONTRACT", message: "evidence declarations missing".into() })?;
     let mut specs = std::collections::BTreeMap::new();
     for spec in decls { let id = spec["field_id"].as_str().ok_or_else(|| ExecutionLogError { code: "EVAL_CONTRACT", message: "invalid field id".into() })?; if specs.insert(id.to_string(), spec).is_some() { return reject("EVAL_CONTRACT", "duplicate evidence declaration"); } }
@@ -23,7 +23,7 @@ fn validated_evidence(ast: &Value, claims: &[Value], digest: &str, now: i64) -> 
         let field = claim["evidence_id"].as_str().ok_or_else(|| ExecutionLogError { code: "EVAL_EVIDENCE_BINDING", message: "evidence_id missing".into() })?;
         let spec = *specs.get(field).ok_or_else(|| ExecutionLogError { code: "EVAL_EVIDENCE_BINDING", message: "undeclared evidence field".into() })?;
         if values.contains_key(field) { return reject("EVAL_EVIDENCE_BINDING", "duplicate claim"); }
-        if claim["contract_digest"].as_str() != Some(digest) || claim["source_id"].as_str() != spec["source_id"].as_str() || claim["unit"].as_str() != spec["unit"].as_str() { return reject("EVAL_EVIDENCE_BINDING", "contract/source/unit binding mismatch"); }
+        if claim["contract_digest"].as_str() != Some(digest) || claim["run_id"].as_str() != Some(run_id) || claim["source_id"].as_str() != spec["source_id"].as_str() || claim["unit"].as_str() != spec["unit"].as_str() { return reject("EVAL_EVIDENCE_BINDING", "contract/source/unit binding mismatch"); }
         if claim["uncertainty_decimal"].as_str() != Some("0") { return reject("EVAL_EVIDENCE_UNCERTAINTY", "nat/exact requires zero uncertainty"); }
         let value = parse_nat(&claim["value_decimal"])?;
         let low = spec["lower"].as_u64().ok_or_else(|| ExecutionLogError { code: "EVAL_CONTRACT", message: "invalid lower bound".into() })?;
@@ -62,9 +62,11 @@ pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, cl
     let ast = contract.ast().map_err(|e| ExecutionLogError { code: "EVAL_CONTRACT", message: e.to_string() })?;
     if ast["protocol"] != "contracta" || ast["version"] != 2 { return reject("EVAL_CONTRACT", "unsupported AST"); }
     if now_unix < 0 { return reject("EVAL_EVIDENCE_FRESHNESS", "trusted time must be nonnegative"); }
-    let values = validated_evidence(&ast, claims, &contract.digest, now_unix)?;
     let text = std::str::from_utf8(raw_log).map_err(|_| ExecutionLogError { code: "EVAL_LOG_BINDING", message: "log is not UTF-8".into() })?;
     let rows: Vec<Value> = text[..text.len()-1].split('\n').map(|s| serde_json::from_str(s).expect("log verifier validated JSON")).collect();
+    let run_id = rows.first().and_then(|r| r["run_id"].as_str()).ok_or_else(|| ExecutionLogError { code: "EVAL_LOG_BINDING", message: "run identity missing".into() })?;
+    if rows.iter().any(|r| r["run_id"].as_str() != Some(run_id)) { return reject("EVAL_LOG_BINDING", "multiple run identities in log"); }
+    let values = validated_evidence(&ast, claims, &contract.digest, run_id, now_unix)?;
     let mut results = Vec::new();
     for (index, row) in rows.iter().enumerate() {
         let (verdict, clause) = first_match(&ast, &values)?;
