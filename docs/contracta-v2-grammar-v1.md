@@ -145,7 +145,7 @@ Canonical bytes are the UTF-8 bytes of that serialization. Hashes use SHA-256 ov
 
 The `hash:` trailer value is the final contract digest. The `sig:` value is an Ed25519 signature over the signature message. The `pub:` value is the raw 32-byte public key in lowercase hex. The `key:` value is SHA-256 of those raw public-key bytes. The verifier compares `key:` with a trust pin obtained out-of-band before trusting the signature.
 
-The examination manifest is canonical JSON with exactly these keys: `contract_core_digest`, `proof_artifact_digest`, `reference_data_digest`, `exam_spec_digest`, `mandatory_profile_digest`, `generator`, and `generator_version`. All digest values use `sha256:<64-lowercase-hex>`; generator fields are identifiers. The manifest is stored as a separate artifact and its digest is embedded in the AST.
+The examination manifest is canonical JSON with exactly these keys: `contract_core_digest`, `proof_artifact_digest`, `reference_data_digest`, `exam_spec_digest`, `mandatory_profile_digest`, `generator`, and `generator_version`. All digest values use `sha256:<64-lowercase-hex>`; generator uses the identifier production; generator_version is a 1–32 character ASCII token matching [A-Za-z0-9][A-Za-z0-9_.-]{0,31}. The manifest is stored as a separate artifact and its digest is embedded in the AST.
 
 ## 6. Stable rejection classes
 
