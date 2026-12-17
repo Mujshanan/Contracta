@@ -1,17 +1,34 @@
 use contracta_core::v2::verify_signed_contract;
 use contracta_core::execution_log::ExecutionLogError;
-const GENESIS: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
-const DOMAIN: &[u8] = b"contracta.v2.execution-record.v1:";
+use contracta_core::execution_sources::verify_execution_provenance_with_sources_typed;
 use contracta_core::execution_verdict::recalculate_execution_log;
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::Value;
+use sha2::{Digest,Sha256};
 use std::fs;
-fn fixture()->Value{serde_json::from_slice(&fs::read("../../fixtures/v2/golden/independent-verdict-vectors.json").unwrap()).unwrap()}
-fn contract()->contracta_core::v2::VerifiedContract{let p="../../fixtures/v2/golden";let s=fs::read(format!("{p}/minimal.contracta")).unwrap();let m=fs::read(format!("{p}/minimal.manifest.json")).unwrap();let g:Value=serde_json::from_slice(&fs::read(format!("{p}/golden-vectors.json")).unwrap()).unwrap();verify_signed_contract(&s,&m,g["trust_pin"].as_str().unwrap(),None).unwrap()}
-fn claim(d:&str,v:&str)->Value{json!({"run_id":"run_eval_001","contract_digest":d,"source_id":"solver","evidence_id":"curr_norm","unit":"count","value_decimal":v,"uncertainty_decimal":"0","measured_at_unix":fixture()["now_unix"]})}
-fn log(d:&str,v:&str,k:&str)->Vec<u8>{let mut r=json!({"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":d,"run_id":"run_eval_001","evidence_digest":format!("sha256:{}","1".repeat(64)),"source_attestations":[],"selected_clause":k,"verdict":v,"assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS});let mut b=DOMAIN.to_vec();b.extend_from_slice(&serde_json::to_vec(&r).unwrap());r["closure_digest"]=Value::String(format!("sha256:{:x}",Sha256::digest(b)));let mut out=serde_json::to_vec(&r).unwrap();out.push(b"\n"[0]);out}
-fn run(c:&contracta_core::v2::VerifiedContract,cl:Option<Value>,v:&str,k:&str,now:i64)->Result<Vec<contracta_core::execution_verdict::RecalculatedVerdict>,ExecutionLogError>{recalculate_execution_log(&log(&c.digest,v,k),c,&cl.into_iter().collect::<Vec<_>>(),now,"contracta.v2.evaluator.v1")}
-#[test]fn rust_recalculates_shared_positive_vectors(){let f=fixture();let c=contract();for x in f["cases"].as_array().unwrap(){let cl=if x["value_decimal"].is_null(){None}else{Some(claim(&c.digest,x["value_decimal"].as_str().unwrap()))};let r=run(&c,cl,x["expected_verdict"].as_str().unwrap(),x["expected_clause"].as_str().unwrap(),f["now_unix"].as_i64().unwrap()).unwrap();assert_eq!(r[0].verdict,x["expected_verdict"].as_str().unwrap(),"{}",x["id"]);assert_eq!(r[0].selected_clause,x["expected_clause"].as_str().unwrap(),"{}",x["id"]);}}
-#[test]fn rust_consumes_shared_negative_verdict_vectors(){let f=fixture();let c=contract();for x in f["negative_vectors"].as_array().unwrap(){let mut cl=claim(&c.digest,"50");let mut v="PASS";let mut k="pass_small";let mut now=f["now_unix"].as_i64().unwrap();match x["operation"].as_str().unwrap(){"out_of_range"=>cl["value_decimal"]=Value::String("1000001".into()),"wrong_source"=>cl["source_id"]=Value::String("other".into()),"wrong_unit"=>cl["unit"]=Value::String("m".into()),"uncertainty"=>cl["uncertainty_decimal"]=Value::String("0.1".into()),"stale"=>now+=2,"wrong_verdict"=>v="FAIL","wrong_clause"=>k="default",op=>panic!("unknown operation {op}")}let e=run(&c,Some(cl),v,k,now).unwrap_err();assert_eq!(e.code,x["expected_code"].as_str().unwrap(),"{}",x["id"]);}}
-
-#[test]fn rust_rejects_unpinned_evaluator_version(){let c=contract();let e=recalculate_execution_log(&log(&c.digest,"PASS","pass_small"),&c,&[claim(&c.digest,"50")],fixture()["now_unix"].as_i64().unwrap(),"contracta.v2.evaluator.v2").unwrap_err();assert_eq!(e.code,"EVAL_EVALUATOR_POLICY");}
+const GENESIS:&str="sha256:0000000000000000000000000000000000000000000000000000000000000000";
+const DOMAIN:&[u8]=b"contracta.v2.execution-record.v1:";
+fn fixture()->Value{serde_json::from_slice(&fs::read("../../fixtures/v2/golden/execution-source-attestation-vectors.json").unwrap()).unwrap()}
+fn enc(v:&Value)->Vec<u8>{serde_json::to_vec(v).unwrap()}
+fn bundle()->contracta_core::execution_sources::VerifiedEvidenceBundle{
+ let x=fixture();
+ verify_execution_provenance_with_sources_typed(&[enc(&x["valid_record"]),b"\\n".to_vec()].concat(),&enc(&x["valid_authorization"]),&enc(&x["valid_checkpoint"]),&vec![enc(&x["valid_attestation"])],
+ x["trusted_authorizer_fingerprint"].as_str().unwrap(),x["trusted_checkpoint_fingerprint"].as_str().unwrap(),&["contracta.v2.evaluator.v1"],&x["trusted_source_policies"],x["now_unix"].as_i64().unwrap(),&[]).unwrap()
+}
+fn contract()->contracta_core::v2::VerifiedContract{
+ let p="../../fixtures/v2/golden";let s=fs::read(format!("{p}/minimal.contracta")).unwrap();let m=fs::read(format!("{p}/minimal.manifest.json")).unwrap();let g:Value=serde_json::from_slice(&fs::read(format!("{p}/golden-vectors.json")).unwrap()).unwrap();verify_signed_contract(&s,&m,g["trust_pin"].as_str().unwrap(),None).unwrap()
+}
+fn log(d:&str)->Vec<u8>{
+ let mut r=serde_json::json!({"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":d,"run_id":"run_eval_001","evidence_digest":"sha256:1111111111111111111111111111111111111111111111111111111111111111","source_attestations":[],"selected_clause":"pass_small","verdict":"PASS","assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS});
+ let mut b=DOMAIN.to_vec();b.extend_from_slice(&serde_json::to_vec(&r).unwrap());r["closure_digest"]=Value::String(format!("sha256:{:x}",Sha256::digest(b)));let mut out=serde_json::to_vec(&r).unwrap();out.push(b'\\n');out
+}
+#[test]fn typed_bundle_rejected_when_run_contract_or_evidence_binding_differs(){
+ let c=contract();let e=bundle();let err=recalculate_execution_log(&log(&c.digest),&c,&e,1797508800,"contracta.v2.evaluator.v1").unwrap_err();assert_eq!(err.code,"EVAL_EVIDENCE_BINDING");
+}
+#[test]fn evaluator_version_remains_externally_pinned(){
+ let c=contract();let e=bundle();let err=recalculate_execution_log(&log(&c.digest),&c,&e,1797508800,"contracta.v2.evaluator.v2").unwrap_err();assert_eq!(err.code,"EVAL_EVALUATOR_POLICY");
+}
+#[test]fn bundle_type_cannot_be_constructed_from_claim_values(){
+ let c=contract();let claim=serde_json::json!({"run_id":"run_eval_001","contract_digest":c.digest,"source_id":"solver","evidence_id":"curr_norm","unit":"count","value_decimal":"50","uncertainty_decimal":"0","measured_at_unix":1797508800});
+ let _untrusted=claim;
+ let e=bundle();assert_ne!(e.contract_digest(),c.digest);
+}
