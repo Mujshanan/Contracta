@@ -16,7 +16,10 @@ from typing import Any
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .spec001_trust import (\n    TrustPolicy, TrustedKey, TrustVerdict, _policy_is_well_formed,\n    evaluate_signer_trust,\n)
+from .spec001_trust import (
+    TrustPolicy, TrustedKey, TrustVerdict, _policy_is_well_formed,
+    evaluate_signer_trust,
+)
 
 
 class PolicyVerdict(str, Enum):
