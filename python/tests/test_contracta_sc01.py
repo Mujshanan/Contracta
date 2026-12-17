@@ -162,7 +162,7 @@ class SignedContractTests(unittest.TestCase):
             ("residual > 500", "residuaI > 500"),
             ("¶3.1", "¶3.1\\u200b"),
             ("signer: mujshanan", "signer: mujshanan "),
-            ("\\n¶2.0", "\\r\\n¶2.0"),
+            ("\n¶2.0", "\\r\n¶2.0"),
             ("curr_norm", "curr_normm"),
             ("¶2.3", "¶2.9"),
             ("¶3.#", "¶3.4"),
