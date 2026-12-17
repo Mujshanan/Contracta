@@ -5,6 +5,10 @@ on:
     paths:
       - "rust/contracta-core/**"
       - "fixtures/v1/**"
+      - "python/**"
+      - "pyproject.toml"
+      - "python/**"
+      - "pyproject.toml"
       - ".github/workflows/rust-core.yml"
   pull_request:
     paths:
@@ -30,3 +34,17 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Compile and test
         run: cargo test --all-targets
+
+  python-sc01:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and SC-01 dependency
+        run: python -m pip install -e .
+      - name: Run SC-01 tests
+        env:
+          PYTHONPATH: python
+        run: python -m unittest discover -s python/tests -v
