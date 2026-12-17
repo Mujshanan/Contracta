@@ -38,7 +38,7 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
  for k in ["attestation_id","source_id","run_id","evidence_id","quantity","unit","value_decimal","uncertainty_decimal","method_id","nonce","public_key","signature","source_fingerprint","contract_digest","calibration_digest"]{let s=get(&o,k)?;if s.is_empty(){return reject("SOURCE_SCHEMA",format!("{k} must be nonempty"));}}
  for k in ["source_fingerprint","contract_digest","calibration_digest"]{if !digest_ok(get(&o,k)?){return reject("SOURCE_SCHEMA",format!("{k} must be a SHA-256 digest"));}}
  if !decimal_ok(get(&o,"value_decimal")?)||!decimal_ok(get(&o,"uncertainty_decimal")?){return reject("SOURCE_SCHEMA","measurement and uncertainty must be canonical nonnegative decimals");}
- let measured=o.get("measured_at_unix").and_then(Value::as_i64).filter(|x|*x>=0).ok_or_else(||ExecutionLogError{code:"SOURCE_SCHEMA",message:"measured_at_unix must be a nonnegative integer".into()})?;
+ let measured=o.get("measured_at_unix").and_then(Value::as_i64).filter(|x|*x>=0).ok_or_else(||ExecutionLogError{code:"SOURCE_SCHEMA",message:"measured_at_unix must be a nonnegative signed-64-bit integer".into()})?;
  if get(&o,"run_id")?!=run_id||get(&o,"contract_digest")?!=contract{return reject("SOURCE_BINDING","source attestation belongs to another run or contract");}
  if policy["source_id"].as_str()!=Some(get(&o,"source_id")?){return reject("SOURCE_POLICY","no matching external source policy");}
  if policy["fingerprint"].as_str()!=Some(get(&o,"source_fingerprint")?){return reject("SOURCE_TRUST","source fingerprint does not match external source policy");}
@@ -56,7 +56,11 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
  if !policy["allowed_calibration_digests"].as_array().map(|a|a.iter().any(|x|x.as_str()==Some(get(&o,"calibration_digest").unwrap_or("")))).unwrap_or(false){return reject("SOURCE_CALIBRATION","calibration reference is not trusted by source policy");}
  let nonce=get(&o,"nonce")?;
  if policy["expected_nonce"].as_str()!=Some(nonce)||consumed.iter().any(|x|x==nonce){return reject("SOURCE_REPLAY","nonce is not the expected fresh challenge");}
- let age=now-measured;let max=policy["max_age_seconds"].as_i64().unwrap_or(-1);let future=policy["future_skew_seconds"].as_i64().unwrap_or(0);
+ let max=policy["max_age_seconds"].as_i64().filter(|x|*x>=0)
+  .ok_or_else(||ExecutionLogError{code:"SOURCE_POLICY",message:"max_age_seconds must be a nonnegative signed-64-bit integer".into()})?;
+ let future=policy["future_skew_seconds"].as_i64().filter(|x|*x>=0)
+  .ok_or_else(||ExecutionLogError{code:"SOURCE_POLICY",message:"future_skew_seconds must be a nonnegative signed-64-bit integer".into()})?;
+ let age=now.checked_sub(measured).ok_or_else(||ExecutionLogError{code:"SOURCE_TIME",message:"measurement age calculation overflowed".into()})?;
  if age < -future || age > max{return reject("SOURCE_FRESHNESS","measurement is outside configured freshness window");}
  let digest=format!("sha256:{:x}",Sha256::digest([DOMAIN,&canonical(&Value::Object(payload))?].concat()));
  Ok(serde_json::json!({"attestation_digest":digest,"source_id":get(&o,"source_id")?,"run_id":get(&o,"run_id")?,"contract_digest":get(&o,"contract_digest")?,"evidence_id":get(&o,"evidence_id")?,"quantity":get(&o,"quantity")?,"unit":get(&o,"unit")?,"value_decimal":get(&o,"value_decimal")?,"uncertainty_decimal":get(&o,"uncertainty_decimal")?,"measured_at_unix":measured,"calibration_digest":get(&o,"calibration_digest")?,"nonce":nonce}))
