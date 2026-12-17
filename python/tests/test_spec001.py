@@ -21,7 +21,7 @@ def with_valid_trailer_hash(source: str) -> str:
     assert parsed.nodes and parsed.contract_id
     digest = hashlib.sha256(_canonical(parsed.nodes, parsed.contract_id)).hexdigest()
     return re.sub(
-        r"(¶0\\.1 hash := sha256:)[0-9a-fA-F]{64}",
+        r"(¶0\.1 hash := sha256:)[0-9a-fA-F]{64}",
         lambda match: match.group(1) + digest,
         source,
         count=1,
@@ -148,10 +148,11 @@ def test_public_key_fingerprint_mismatch():
         f"├── ¶0.3 pub := ed25519:{pub.hex()}\n"
         f"└── ¶0.4 key := sha256:{fingerprint}\n"
     )
-    valid_trailer = with_valid_trailer_hash(trailer)
-    assert parse_contract(BASE.replace("END CONTRACT", valid_trailer + "END CONTRACT")).ok
-    bad = trailer.replace(fingerprint, "22" * 32)
-    assert "TRAILER_KEY_FINGERPRINT" in codes(BASE.replace("END CONTRACT", bad + "END CONTRACT"))
+    source = BASE.replace("END CONTRACT", trailer + "END CONTRACT")
+    valid_source = with_valid_trailer_hash(source)
+    assert parse_contract(valid_source).ok
+    bad = source.replace(fingerprint, "22" * 32)
+    assert "TRAILER_KEY_FINGERPRINT" in codes(bad)
 
 
 def test_incomplete_trailer_rejected():
