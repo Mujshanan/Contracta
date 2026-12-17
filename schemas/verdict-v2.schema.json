@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schemas/verdict-v2.schema.json",
+  "title": "Contracta v2 Verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "verdict",
+    "assurance_grade",
+    "contract_digest",
+    "run_id",
+    "step_index",
+    "deciding_clause",
+    "evidence_digests",
+    "evaluator",
+    "grade_policy_digest",
+    "closure_digest"
+  ],
+  "properties": {
+    "protocol_version": {
+      "const": 2
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "ABSTAIN"
+      ]
+    },
+    "assurance_grade": {
+      "enum": [
+        "UNWITNESSED",
+        "SOURCE_ATTESTED",
+        "PARTIALLY_WITNESSED",
+        "WITNESSED"
+      ]
+    },
+    "contract_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+    },
+    "step_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deciding_clause": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "evidence_digests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/digest"
+      },
+      "maxItems": 256
+    },
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "semantic_version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "semantic_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "grade_policy_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "grade_requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "satisfied",
+        "missing"
+      ],
+      "properties": {
+        "satisfied": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "uniqueItems": true
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "closure_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "explanation_ref": {
+      "type": "string",
+      "maxLength": 256
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}
