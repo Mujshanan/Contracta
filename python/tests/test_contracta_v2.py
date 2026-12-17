@@ -86,8 +86,9 @@ class ContractaV2ParserTests(unittest.TestCase):
             b"1 clause: default verdict: ABSTAIN when: default\n"
             b"2 clause: pass_small verdict: PASS when: curr_norm <= 100")
         for bad in (missing, nonfinal):
-            with self.assertRaises(ContractaV2Error):
+            with self.assertRaises(ContractaV2Error) as ctx:
                 parse_contract_body(bad)
+            self.assertEqual(ctx.exception.code, "STATIC_VALIDATION")
 
     def test_unicode_crlf_blank_and_limits_rejected(self):
         body = body_of(self.source)
