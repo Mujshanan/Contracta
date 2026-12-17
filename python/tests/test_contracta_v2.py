@@ -155,6 +155,33 @@ class ContractaV2ParserTests(unittest.TestCase):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, non_string, self.pin)
 
+
+    def test_attack_catalog_error_classification(self):
+        body = body_of(self.source)
+        cases = {
+            "duplicate_clause_number": (
+                body.replace(b"2 clause: default", b"1 clause: default"),
+                "GRAMMAR_DUPLICATE",
+            ),
+            "out_of_sequence_clause_number": (
+                body.replace(b"2 clause: default", b"3 clause: default"),
+                "GRAMMAR_SEQUENCE",
+            ),
+            "missing_default": (
+                body.replace(b"2 clause: default verdict: ABSTAIN when: default\\n", b""),
+                "STATIC_VALIDATION",
+            ),
+            "negative_evidence_bound": (
+                body.replace(b"lower: 0 upper: 1000000", b"lower: -1 upper: 1000000"),
+                "STATIC_VALIDATION",
+            ),
+        }
+        for name, (mutated, expected) in cases.items():
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated)
+                self.assertEqual(ctx.exception.code, expected)
+
     def test_incomplete_artifact_bundle_rejected(self):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, self.manifest, self.pin,
