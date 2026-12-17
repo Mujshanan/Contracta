@@ -25,7 +25,7 @@ def verify_execution_log(raw: bytes) -> tuple[str, ...]:
     if type(raw) is not bytes: _reject("LOG_ENCODING", "log input must be bytes")
     try: text = raw.decode("ascii")
     except UnicodeDecodeError: _reject("LOG_ENCODING", "log must be ASCII")
-    if not text.endswith("\n") or "\\r" in text: _reject("LOG_CANONICALIZATION", "log must use LF and end with LF")
+    if not text.endswith("\n") or "\r" in text: _reject("LOG_CANONICALIZATION", "log must use LF and end with LF")
     lines = text[:-1].split("\n")
     if not lines or any(not line for line in lines): _reject("LOG_CANONICALIZATION", "empty log or blank record line")
     previous, closures = GENESIS, []
