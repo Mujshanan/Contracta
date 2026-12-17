@@ -25,6 +25,7 @@ on:
       - "src/contracta/spec001_policy.py"
       - "src/contracta/spec001_policy_store.py"
       - "src/contracta/spec001_root.py"
+      - "src/contracta/spec001_anchor.py"
       - "src/contracta/spec001.py"
       - "src/contracta/spec001_crypto.py"
       - "pyproject.toml"
@@ -32,6 +33,7 @@ on:
       - "python/tests/test_spec001_policy.py"
       - "python/tests/test_spec001_policy_store.py"
       - "python/tests/test_spec001_root.py"
+      - "python/tests/test_spec001_anchor.py"
       - "specs/**"
       - ".github/workflows/spec001-parser.yml"
 permissions:
