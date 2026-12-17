@@ -76,7 +76,7 @@ The binary supports both one-request stdin/stdout mode and a Linux Unix-domain-s
 
 ## Verification coverage
 
-Rust tests cover persistence across reopening the database, source-scoped nonce uniqueness, atomic rollback of a mixed batch, concurrent consumption with exactly one winner, and integration through the typed provenance verifier. CI additionally compiles the worker and runs all Rust targets.
+Rust tests cover persistence across reopening the database, source-scoped nonce uniqueness, atomic rollback of a mixed batch, concurrent consumption with exactly one winner, random challenge issuance, source binding, expiry/not-before checks, replay rejection, stdin-mode issuance denial, a Unix-socket challenge round trip, kernel peer-UID authentication, and rejection of an unlisted UID. CI additionally compiles the worker and runs all Rust targets.
 
 ## Limitations
 
