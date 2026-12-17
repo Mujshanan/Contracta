@@ -46,6 +46,7 @@ class SQLitePolicyStateStore:
         try:
             with closing(self._connect()) as connection:
                 connection.execute(self._SCHEMA)
+                self._check_schema(connection)
                 connection.execute("PRAGMA wal_checkpoint(FULL)")
         except sqlite3.Error as exc:
             raise PolicyStateError("cannot initialize policy state database") from exc
@@ -58,6 +59,22 @@ class SQLitePolicyStateStore:
         connection.execute("PRAGMA synchronous=FULL")
         connection.execute("PRAGMA foreign_keys=ON")
         return connection
+
+    @staticmethod
+    def _check_schema(connection: sqlite3.Connection) -> None:
+        columns = connection.execute("PRAGMA table_info(policy_state)").fetchall()
+        observed = [(row[1], row[2].upper(), row[5]) for row in columns]
+        expected = [
+            ("policy_id", "TEXT", 1),
+            ("root_fingerprint_sha256", "TEXT", 0),
+            ("sequence", "INTEGER", 0),
+            ("policy_digest_sha256", "TEXT", 0),
+        ]
+        if observed != expected:
+            raise PolicyStateError("policy state schema mismatch")
+        integrity = connection.execute("PRAGMA quick_check").fetchone()
+        if integrity != ("ok",):
+            raise PolicyStateError("policy state database integrity check failed")
 
     @staticmethod
     def _valid_digest(value: object) -> bool:
@@ -98,7 +115,8 @@ class SQLitePolicyStateStore:
             return False
 
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
+                self._check_schema(connection)
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
                     """SELECT root_fingerprint_sha256, sequence
@@ -152,7 +170,8 @@ class SQLitePolicyStateStore:
         if not self._valid_policy_id(policy_id):
             raise ValueError("invalid policy identifier")
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
+                self._check_schema(connection)
                 row = connection.execute(
                     """SELECT root_fingerprint_sha256, sequence,
                               policy_digest_sha256
