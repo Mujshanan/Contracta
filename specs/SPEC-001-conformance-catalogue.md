@@ -118,3 +118,5 @@ The SQLite adapter uses WAL, synchronous=FULL, and an immediate write transactio
 | ROOT-012 | no initialized policy state | ABSTAIN; no root transition | precondition |
 
 Recovery requires a separately provisioned recovery authority. The transition database does not itself establish the authority's identity or protect its private key. Local transition history is not tamper-proof against privileged database replacement or rollback.
+
+| ROOT-013 | process restarts after committed rotation | recover successor public key from history and verify it matches current root fingerprint | recovery continuity |
