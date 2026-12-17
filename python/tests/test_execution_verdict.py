@@ -16,7 +16,7 @@ class IndependentVerdictTests(unittest.TestCase):
  def log(self,verdict="PASS",clause="pass_small"):
   r={"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":self.contract.digest,"run_id":"run_eval_001","evidence_digest":"sha256:"+"1"*64,"source_attestations":[],"selected_clause":clause,"verdict":verdict,"assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS}
   r["closure_digest"]="sha256:"+hashlib.sha256(DOMAIN+_canonical(r)).hexdigest();return _canonical(r)+b"\n"
- def run_eval(self,c,v,k,now=None): return recalculate_execution_log(self.log(v,k),self.contract,[] if c is None else [c],now_unix=FIX["now_unix"] if now is None else now)
+ def run_eval(self,c,v,k,now=None): return recalculate_execution_log(self.log(v,k),self.contract,[] if c is None else [c],now_unix=FIX["now_unix"] if now is None else now,expected_evaluator_semantic_version="contracta.v2.evaluator.v1")
  def test_shared_positive_vectors(self):
   for x in FIX["cases"]:
    with self.subTest(vector=x["id"]):
@@ -35,7 +35,10 @@ class IndependentVerdictTests(unittest.TestCase):
    with self.subTest(vector=x["id"]):
     with self.assertRaises(ExecutionLogError) as ctx:self.run_eval(c,v,k,now)
     self.assertEqual(ctx.exception.code,x["expected_code"])
+ def test_unpinned_evaluator_version_rejected(self):
+  with self.assertRaises(ExecutionLogError) as ctx:recalculate_execution_log(self.log(),self.contract,[self.claim()],now_unix=FIX["now_unix"],expected_evaluator_semantic_version="contracta.v2.evaluator.v2")
+  self.assertEqual(ctx.exception.code,"EVAL_EVALUATOR_POLICY")
  def test_unverified_contract_object_rejected(self):
-  with self.assertRaises(ExecutionLogError) as ctx:recalculate_execution_log(self.log(),object(),[self.claim()],now_unix=FIX["now_unix"])
+  with self.assertRaises(ExecutionLogError) as ctx:recalculate_execution_log(self.log(),object(),[self.claim()],now_unix=FIX["now_unix"],expected_evaluator_semantic_version="contracta.v2.evaluator.v1")
   self.assertEqual(ctx.exception.code,"EVAL_CONTRACT_TRUST")
 if __name__=="__main__":unittest.main()
