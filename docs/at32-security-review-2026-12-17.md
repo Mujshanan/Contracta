@@ -1,0 +1,85 @@
+# AT-32 Security Review — 2026-12-17
+
+Status: **source-level adversarial review; remediation in progress; NOT security sign-off**  
+Branch: `contracta-v2/parser-catalog-alignment`  
+Scope: capability forgery, trust-pin substitution, evidence replay, cross-language verdict divergence.
+
+## Executive result
+
+AT-32 is **not ready for production security certification**. The signed-envelope checks and the independent verdict-recalculation path provide useful integrity and consistency checks, but several trust assumptions remain caller-controlled or process-local.
+
+One concrete Python/Rust policy-selection divergence was found and fixed in this review: duplicate source-policy identifiers previously selected the last policy in Python and the first policy in Rust. Both implementations now reject duplicate or empty source-policy identifiers with `SOURCE_POLICY`, with regression tests in both suites.
+
+## Findings
+
+### F-AT32-01 — Python evidence capability is forgeable in-process
+
+**Severity: Critical if Python is treated as a security boundary; otherwise High architectural limitation.**
+
+`VerifiedEvidenceBundle` exposes a callable constructor and class attribute `_seal`. A caller can invoke `VerifiedEvidenceBundle(attacker_data, VerifiedEvidenceBundle._seal)`. The backing `_data` dictionary is also mutable and directly accessible. The current tests themselves construct bundles this way and mutate `_data`.
+
+The `type(...)` check in `recalculate_execution_log` therefore proves only that the object has the expected Python class, not that the verifier created it. The README correctly warns that this is not a security boundary against hostile code in the same interpreter.
+
+**Disposition:** Do not expose Python's typed bundle as an authorization boundary in a hostile plugin/agent process. Make Rust the authoritative verifier/recalculator across a process boundary, or move verification and recalculation into one isolated trusted process that never accepts caller-created bundle objects. Python may remain a reference/conformance implementation. A Python module-private token, name mangling, frozen dataclass, or opaque wrapper does not solve same-process hostile-code forgery.
+
+### F-AT32-02 — Trust pins are caller-supplied policy, not self-authenticating configuration
+
+**Severity: High integration risk.**
+
+The verifier correctly compares embedded signer keys against the supplied authorizer, checkpoint, source, and contract trust fingerprints. It does not establish that the caller obtained those fingerprints from a trusted channel. If an integration derives a “trusted” pin from the same untrusted envelope, manifest, agent response, or mutable project file being verified, an attacker can substitute both key and pin.
+
+No cryptographic bypass was observed in the inspected pin-comparison paths. The unresolved issue is trust-root provisioning, persistence, authorization, rotation, revocation, and auditability.
+
+**Disposition:** Require an independently administered trust store or pinned deployment configuration. Pin updates must be authenticated, versioned, reviewed, and auditable. Never accept a trust pin supplied alongside the object it is intended to authenticate. Add explicit negative tests at the integration boundary for substituted authorizer, checkpoint, source, and contract pins.
+
+### F-AT32-03 — Nonce replay prevention is not durable or atomic
+
+**Severity: High; production blocker for replay-sensitive evidence.**
+
+Source verification checks the externally configured `expected_nonce` and rejects values listed in `consumed_nonces`. It also rejects duplicate nonces within one verifier invocation. However, `consumed_nonces` is a caller-provided snapshot; verification does not atomically reserve or persist a nonce. The end-to-end tests pass an empty consumed-nonce collection. The same still-valid signed attestation can therefore be submitted again if the caller again supplies an empty/stale set and the run/contract bindings remain the same.
+
+The run/contract binding prevents simple cross-run substitution, but does not provide one-time-use semantics. A static expected nonce is not a substitute for durable consumption.
+
+**Disposition:** Add a durable nonce ledger with atomic compare-and-consume semantics, scoped to source identity and challenge/run context. Persist the consumption result before issuing a trusted capability. Define retry/idempotency behavior and crash recovery. Until then, label nonce checking as challenge matching plus caller-supplied replay screening, not replay protection.
+
+### F-AT32-04 — Cross-language policy ambiguity found and fixed
+
+**Severity: High correctness/security impact; remediation committed, CI pending.**
+
+Python built a dictionary from source policies, silently keeping the **last** policy for a duplicate `source_id`. Rust selected the **first** matching policy. Conflicting duplicate entries could therefore cause Python and Rust to verify the same source attestation under different trust policy content.
+
+**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. CI must pass on the final branch head before this fix is considered verified.
+
+### F-AT32-05 — Numeric and malformed-policy parity still needs a dedicated boundary catalogue
+
+**Severity: Medium; potential verdict/acceptance divergence.**
+
+The inspected implementations use different numeric domains and conversion APIs in places: Python integers are arbitrary precision, while Rust uses bounded `i64`/`u64` accessors. AT-32 already aligns oversized natural-number verdict inputs to `EVAL_EVIDENCE_RANGE`, but this does not prove parity for every timestamp, sequence, bound, or malformed trusted-policy value. For example, source-attestation measurement timestamps are checked as Python nonnegative integers but as Rust signed 64-bit integers. Malformed freshness-policy types may also fail differently.
+
+**Disposition:** Extend shared vectors to cover values at and beyond `i64::MAX` and `u64::MAX`, booleans-as-integers, negative and fractional timestamps, malformed/missing freshness limits, duplicate policy IDs, duplicate attestations, and canonicalization edge cases. Require both implementations to return the same acceptance/rejection result and stable error category.
+
+## Controls observed working in inspected paths
+
+- Source, authorization, and checkpoint signatures are verified against externally supplied fingerprints; embedded public keys are fingerprint-checked.
+- Authorizer and checkpoint signer roles are required to use distinct trust pins/keys.
+- Authorization binds run ID, contract digest, evaluator semantic version, and evidence digest to every log record.
+- Checkpoint binds the terminal log prefix, record count, sequence index, run, contract, and final closure digest.
+- Source attestations bind run and contract identity and are checked against source policy, quantity/unit, method, calibration digest, challenge nonce, and freshness window.
+- The evidence-bundle digest is derived from sorted source-attestation digests and bound to the authorization and log.
+- Verdict recalculation binds the verified run, contract, evidence digest, and source-attestation digest list to the log, then recomputes first-match verdict and clause from the verified AST.
+- Rust's `VerifiedEvidenceBundle` has private fields outside the crate; this is materially stronger than the Python wrapper, though it is not a substitute for process isolation from untrusted code inside the same crate.
+
+## Review limitations
+
+This was a source-level adversarial review of the current branch and visible tests, not an independent third-party penetration test, formal proof, or deployment review. No claim is made about hardware key custody, deployment trust-store integrity, database transaction behavior, operating-system isolation, or real sensor truth. A valid signature authenticates a statement; it does not prove the measurement is physically true.
+
+## Release gate
+
+AT-32 must remain **experimental / not production-certified** until:
+
+1. Python is removed from the hostile-code trust boundary or isolated behind a trusted process boundary.
+2. Trust pins are provisioned and updated through an authenticated, auditable trust-store mechanism.
+3. Nonce consumption is durable, atomic, and tested under concurrency and crash/retry conditions.
+4. Shared Python/Rust boundary vectors cover timestamp and policy-type limits in addition to the existing natural-number parity vectors.
+5. The duplicate-policy fix passes CI on the exact reviewed commit.
+6. An independent reviewer examines the final protocol, implementation, deployment configuration, and threat model.
