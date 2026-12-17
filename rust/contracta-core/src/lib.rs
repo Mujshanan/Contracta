@@ -1,5 +1,7 @@
 //! Contracta Core v1 parser, validator, and fail-closed evaluator.
 
+pub mod v2;
+
 use num_bigint::BigUint;
 use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
