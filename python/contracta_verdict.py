@@ -52,18 +52,24 @@ def evaluate_first_match(ast: Mapping[str, Any], values: Mapping[str, int]) -> t
         if _compare(values[field], condition["operator"], condition["value"]): return rule["verdict"], rule["clause_id"]
     _reject("EVAL_CONTRACT", "contract has no reachable default clause")
 
-def recalculate_execution_log(raw_log: bytes, verified_contract: VerifiedContract, source_claims: Iterable[Mapping[str, Any]], *, now_unix: int) -> list[RecalculatedVerdict]:
+def recalculate_execution_log(raw_log: bytes, verified_contract: VerifiedContract, source_claims: Iterable[Mapping[str, Any]], *, now_unix: int, expected_evaluator_semantic_version: str) -> list[RecalculatedVerdict]:
     """Recompute each logged decision from a signature-verified contract and verified source claims."""
     if not isinstance(verified_contract, VerifiedContract): _reject("EVAL_CONTRACT_TRUST", "VerifiedContract required")
     closures = verify_execution_log(raw_log)
     ast = verified_contract.ast
     if ast.get("protocol") != "contracta" or ast.get("version") != 2: _reject("EVAL_CONTRACT", "unsupported AST")
     if type(now_unix) is not int or now_unix < 0: _reject("EVAL_EVIDENCE_FRESHNESS", "trusted time must be nonnegative")
+    if type(expected_evaluator_semantic_version) is not str or not expected_evaluator_semantic_version: _reject("EVAL_EVALUATOR_POLICY", "an externally pinned evaluator semantic version is required")
     import json
     rows = [json.loads(line) for line in raw_log.decode("ascii")[:-1].split("\n")]
     if not rows: _reject("EVAL_LOG_BINDING", "execution log is empty")
     run_id = rows[0]["run_id"]
     if any(row["run_id"] != run_id for row in rows): _reject("EVAL_LOG_BINDING", "execution log contains multiple run identities")
+    for row in rows:
+        if row["evaluator_semantic_version"] != expected_evaluator_semantic_version: _reject("EVAL_EVALUATOR_POLICY", "execution log evaluator version differs from external verifier policy")
+        if row["contract_digest"] != verified_contract.digest: _reject("EVAL_LOG_BINDING", "execution log contains a different contract digest")
+    if any(row["evidence_digest"] != rows[0]["evidence_digest"] or row["source_attestations"] != rows[0]["source_attestations"] for row in rows):
+        _reject("EVAL_LOG_BINDING", "execution records disagree on the run evidence bundle")
     values = _validated_evidence(ast, list(source_claims), verified_contract.digest, run_id, now_unix)
     results = []
     for index, row in enumerate(rows):
