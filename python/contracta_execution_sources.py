@@ -64,7 +64,7 @@ def verify_source_attestation(
     if age < -source_policy.get("future_skew_seconds",0) or age > source_policy.get("max_age_seconds",-1):
         _reject("SOURCE_FRESHNESS","measurement is outside the externally configured freshness window")
     digest="sha256:"+hashlib.sha256(DOMAIN+_canonical(signed)).hexdigest()
-    return {"attestation_digest":digest,"source_id":a["source_id"],"evidence_id":a["evidence_id"],
+    return {"attestation_digest":digest,"source_id":a["source_id"],"run_id":a["run_id"],"contract_digest":a["contract_digest"],"evidence_id":a["evidence_id"],
             "quantity":a["quantity"],"unit":a["unit"],"value_decimal":a["value_decimal"],
             "uncertainty_decimal":a["uncertainty_decimal"],"measured_at_unix":a["measured_at_unix"],
             "calibration_digest":a["calibration_digest"],"nonce":a["nonce"]}
