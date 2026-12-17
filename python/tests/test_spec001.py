@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import re
 
-from contracta.spec001 import parse_contract
+from contracta.spec001 import _canonical, parse_contract
 
 BASE = """CONTRACT edge_reserve_guard
 ¶1.0 identity
@@ -13,6 +14,18 @@ BASE = """CONTRACT edge_reserve_guard
 └── ¶2.2 reserve_wh : [0, 100000]
 END CONTRACT
 """
+
+
+def with_valid_trailer_hash(source: str) -> str:
+    parsed = parse_contract(source)
+    assert parsed.nodes and parsed.contract_id
+    digest = hashlib.sha256(_canonical(parsed.nodes, parsed.contract_id)).hexdigest()
+    return re.sub(
+        r"(¶0\\.1 hash := sha256:)[0-9a-fA-F]{64}",
+        lambda match: match.group(1) + digest,
+        source,
+        count=1,
+    )
 
 
 def codes(source: str) -> set[str]:
@@ -96,15 +109,34 @@ def test_presentation_invariance_and_assignment_inside_string():
 def test_hash_and_signature_omitted_from_canonical_identity():
     one = BASE.replace(
         "END CONTRACT",
-        "¶0.0 trailer\n├── ¶0.1 hash := sha256:" + "01" * 32
+        "¶0.0 trailer\n├── ¶0.1 hash := sha256:" + "00" * 32
         + "\n├── ¶0.2 sig := ed25519:" + "02" * 64
         + "\n├── ¶0.3 pub := ed25519:" + "00" * 32
         + "\n└── ¶0.4 key := sha256:" + hashlib.sha256(bytes(32)).hexdigest()
         + "\nEND CONTRACT",
     )
-    two = one.replace("01" * 32, "03" * 32).replace("02" * 64, "04" * 64)
+    one = with_valid_trailer_hash(one)
+    two = one.replace("02" * 64, "04" * 64)
     assert parse_contract(one).ok and parse_contract(two).ok
     assert parse_contract(one).digest_sha256 == parse_contract(two).digest_sha256
+
+
+def test_trailer_hash_mismatch_is_rejected():
+    source = BASE.replace(
+        "END CONTRACT",
+        "¶0.0 trailer\n├── ¶0.1 hash := sha256:" + "00" * 32
+        + "\n├── ¶0.2 sig := ed25519:" + "00" * 64
+        + "\n├── ¶0.3 pub := ed25519:" + "00" * 32
+        + "\n└── ¶0.4 key := sha256:" + hashlib.sha256(bytes(32)).hexdigest()
+        + "\nEND CONTRACT",
+    )
+    valid = with_valid_trailer_hash(source)
+    assert parse_contract(valid).ok
+    tampered = valid.replace("sha256:" + parse_contract(valid).digest_sha256,
+                             "sha256:" + "ff" * 32, 1)
+    result = parse_contract(tampered)
+    assert "TRAILER_HASH_MISMATCH" in {d.code for d in result.diagnostics}
+    assert result.canonical_bytes is None and result.digest_sha256 is None
 
 
 def test_public_key_fingerprint_mismatch():
@@ -116,7 +148,8 @@ def test_public_key_fingerprint_mismatch():
         f"├── ¶0.3 pub := ed25519:{pub.hex()}\n"
         f"└── ¶0.4 key := sha256:{fingerprint}\n"
     )
-    assert parse_contract(BASE.replace("END CONTRACT", trailer + "END CONTRACT")).ok
+    valid_trailer = with_valid_trailer_hash(trailer)
+    assert parse_contract(BASE.replace("END CONTRACT", valid_trailer + "END CONTRACT")).ok
     bad = trailer.replace(fingerprint, "22" * 32)
     assert "TRAILER_KEY_FINGERPRINT" in codes(BASE.replace("END CONTRACT", bad + "END CONTRACT"))
 
