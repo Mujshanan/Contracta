@@ -101,7 +101,13 @@ def verify_execution_provenance_with_sources(
         trusted_authorizer_fingerprint=trusted_authorizer_fingerprint,
         trusted_checkpoint_fingerprint=trusted_checkpoint_fingerprint,
         allowed_evaluator_versions=allowed_evaluator_versions)
-    policies={p.get("source_id"):p for p in trusted_source_policies}
+    policies={}
+    for policy in trusted_source_policies:
+        if not isinstance(policy, dict) or type(policy.get("source_id")) is not str or not policy["source_id"]:
+            _reject("SOURCE_POLICY", "each source policy must have a nonempty source_id")
+        if policy["source_id"] in policies:
+            _reject("SOURCE_POLICY", "duplicate source_id in external trust policy")
+        policies[policy["source_id"]] = policy
     if len(policies)==0: _reject("SOURCE_POLICY","at least one trusted source policy is required")
     verified=[]; seen_nonces=set(consumed_nonces); seen_ids=set()
     for raw in source_attestations:
