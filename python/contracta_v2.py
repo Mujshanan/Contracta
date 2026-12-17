@@ -213,7 +213,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
     for i, line in enumerate(rls):
         if line == "clause: default verdict: ABSTAIN when: default":
             if default or i != len(rls) - 1:
-                reject("GRAMMAR_RULE", "exactly one default clause must be last")
+                reject("STATIC_VALIDATION", "exactly one default clause must be last")
             default = True
             rules.append({"clause_id": "default", "verdict": "ABSTAIN",
                           "condition": {"kind": "default"}})
@@ -231,7 +231,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
                       "condition": {"kind": "compare", "field_id": field,
                                     "operator": op, "value": uint(val, "rule value")}})
     if not default:
-        reject("GRAMMAR_RULE", "mandatory ABSTAIN default is missing")
+        reject("STATIC_VALIDATION", "mandatory ABSTAIN default is missing")
 
     if len(loops) != 1 or not loops[0].startswith("max_steps: "):
         reject("STATIC_VALIDATION", "loop requires exactly one max_steps clause")
