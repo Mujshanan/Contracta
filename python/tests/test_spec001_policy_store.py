@@ -92,3 +92,14 @@ def test_corrupt_database_fails_closed(tmp_path):
 def test_memory_database_is_not_accepted_as_durable_storage():
     with pytest.raises(ValueError):
         SQLitePolicyStateStore(":memory:")
+
+
+
+def test_unrecognized_database_schema_fails_closed(tmp_path):
+    database = tmp_path / "wrong-schema.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE policy_state (sequence TEXT)")
+    connection.commit()
+    connection.close()
+    with pytest.raises(PolicyStateError):
+        SQLitePolicyStateStore(database)
