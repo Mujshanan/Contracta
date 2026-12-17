@@ -7,6 +7,7 @@ restore the database file, its directory, or its backups.
 from __future__ import annotations
 
 import hashlib
+from contextlib import closing
 import os
 import re
 import sqlite3
@@ -43,7 +44,7 @@ class SQLitePolicyStateStore:
         self.path = Path(raw)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 connection.execute(self._SCHEMA)
                 connection.execute("PRAGMA wal_checkpoint(FULL)")
         except sqlite3.Error as exc:
