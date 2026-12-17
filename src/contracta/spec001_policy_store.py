@@ -21,8 +21,8 @@ class SQLitePolicyStateStore:
     """Persist one monotonic sequence per policy ID and pinned root identity.
 
     The root fingerprint is bound to the row. A root change for an existing
-    policy ID fails closed and requires an explicit, separately reviewed
-    migration; it does not silently reset the sequence.
+    policy ID is accepted only through the authenticated root-transition
+    protocol, which preserves the policy sequence and increments root epoch.
     """
 
     _SCHEMA = """
