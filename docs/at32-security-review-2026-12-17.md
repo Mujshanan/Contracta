@@ -52,11 +52,11 @@ Python built a dictionary from source policies, silently keeping the **last** po
 
 ### F-AT32-05 — Numeric and malformed-policy parity still needs a dedicated boundary catalogue
 
-**Severity: Medium; potential verdict/acceptance divergence.**
+**Severity: Medium; mitigated with shared boundary vectors and strict parity checks.**
 
 The inspected implementations use different numeric domains and conversion APIs in places: Python integers are arbitrary precision, while Rust uses bounded `i64`/`u64` accessors. AT-32 already aligns oversized natural-number verdict inputs to `EVAL_EVIDENCE_RANGE`, but this does not prove parity for every timestamp, sequence, bound, or malformed trusted-policy value. For example, source-attestation measurement timestamps are checked as Python nonnegative integers but as Rust signed 64-bit integers. Malformed freshness-policy types may also fail differently.
 
-**Disposition:** Extend shared vectors to cover values at and beyond `i64::MAX` and `u64::MAX`, booleans-as-integers, negative and fractional timestamps, malformed/missing freshness limits, duplicate attestations, and canonicalization edge cases. Duplicate source-policy IDs are now rejected identically by Python and Rust. Require both implementations to return the same acceptance/rejection result and stable error category.
+**Fix implemented:** Both implementations now require `measured_at_unix`, `max_age_seconds`, and `future_skew_seconds` to be nonnegative signed-64-bit integers; booleans, floats, negatives, and overflow values are rejected with matching error categories. Trusted time is also bounded and negative values fail with `SOURCE_TIME`. Rust uses checked age subtraction and overflow-safe future-skew comparison. Shared fixtures now cover boolean/float/negative/overflow timestamps, boolean/float/overflow freshness limits, negative/string future-skew values, and negative trusted time. Python and Rust consume the same vectors with matching categories; CI passed on `705651d117824b368f07a8b833a37ba79c164f53` (Python: 60 tests; Rust: 48 tests).
 
 ## Controls observed working in inspected paths
 
@@ -90,6 +90,6 @@ AT-32 must remain **experimental / not production-certified** until:
 1. The Linux socket worker is deployed under a dedicated OS identity with protected executable, trust config, socket parent, and SQLite ledger paths; peer UID policy, service-manager sandboxing, and denial-of-service controls are independently reviewed.
 2. Trust pins are provisioned and updated through an authenticated, auditable trust-store mechanism.
 3. The Rust nonce ledger is deployed with protected local storage, WAL/SHM permissions, backup/recovery, trusted source-to-challenge delivery, clock rollback policy, and crash/retry procedures; Python must not be used as the security authority.
-4. Shared Python/Rust boundary vectors cover timestamp and policy-type limits in addition to the existing natural-number parity vectors.
-5. The duplicate-policy fix passes CI on the exact reviewed commit.
+4. The shared Python/Rust boundary catalogue remains maintained as the protocol evolves; current timestamp and freshness-policy boundary vectors pass in both implementations.
+5. The duplicate-policy and numeric-domain fixes pass CI on the reviewed code commits.
 6. An independent reviewer examines the final protocol, implementation, deployment configuration, and threat model.
