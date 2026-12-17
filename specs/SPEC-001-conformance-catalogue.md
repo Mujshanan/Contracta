@@ -32,9 +32,12 @@ Status: normative draft inventory. Parser tests cover the implemented subset; de
 | SIG-005 | partial trailer | TRAILER_FORMAT | trailer |
 | SIG-006 | supplied digest equals canonical SHA-256 | accept | trailer/canonicalizer |
 | SIG-007 | syntactically valid but incorrect digest | TRAILER_HASH_MISMATCH | trailer/canonicalizer |
+| SIG-008 | Ed25519 signature generated over canonical bytes by matching private key | verified | crypto verifier |
+| SIG-009 | altered or unrelated Ed25519 signature | reject | crypto verifier |
+| SIG-010 | parse result has diagnostics or no canonical bytes | reject | crypto verifier |
 | SEM-001 | zero denominator | ABSTAIN before ratio | deferred evaluator |
 | SEM-002 | missing/nonfinite/out-of-range evidence | ABSTAIN | deferred evaluator |
 | SEM-003 | admitted evidence with shortfall | FAIL | deferred evaluator |
 | SEM-004 | admitted evidence satisfying first matching rule | PASS | deferred evaluator |
 
-Zero-filled digest/signature values are shape fixtures only. Hash and signature are excluded from canonical identity; public key and key fingerprint are included. A supplied hash is nevertheless checked against the computed canonical digest; an incorrect hash rejects the document.
+Zero-filled digest/signature values are shape fixtures only. Hash and signature are excluded from canonical identity; public key and key fingerprint are included. A supplied hash is nevertheless checked against the computed canonical digest; an incorrect hash rejects the document. The separate verifier checks Ed25519 over canonical bytes. Successful signature verification does not imply key trust or authorization.
