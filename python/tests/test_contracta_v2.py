@@ -399,5 +399,29 @@ class ContractaV2ParserTests(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, vector["expected_code"])
 
 
+    def test_shared_seeded_boundary_corpus_matches_protocol_categories(self):
+        vectors = json.loads(read("seeded-boundary-vectors.json"))
+        self.assertEqual(vectors["profile"], "contracta.v2.seeded-boundary-vectors")
+        self.assertEqual(vectors["generator"], "xorshift32")
+        self.assertEqual(vectors["seed"], 1831565813)
+
+        for length in vectors["document_lengths"]:
+            with self.subTest(document_length=length):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(b"x" * length)
+                self.assertEqual(ctx.exception.code, "INPUT_LIMIT")
+
+        marker = b"sig: ed25519:"
+        for length in vectors["signature_hex_lengths"]:
+            with self.subTest(signature_hex_length=length):
+                lines = self.source.splitlines()
+                index = next(i for i, line in enumerate(lines) if line.startswith(marker))
+                lines[index] = marker + (b"0" * length)
+                mutated = b"\\n".join(lines) + b"\\n"
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(mutated, self.manifest, self.pin)
+                self.assertEqual(ctx.exception.code, "TRAILER_ENCODING")
+
+
 if __name__ == "__main__":
     unittest.main()
