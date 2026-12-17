@@ -1,6 +1,6 @@
 # PYTHON-003 — Seeded Adversarial Evidence Tests
 
-**Status:** Implemented; CI execution is pending for the latest NaN-safe replay commit.
+**Status:** Implemented; CI passed on the latest NaN-safe replay commit (45 total Python tests).
 
 ## Coverage
 
@@ -29,4 +29,4 @@ The supplied V2 digest-to-verdict test is a useful target, but the 1.10 evaluato
 PYTHONPATH=src:python python -m unittest discover -s python/tests -p "test_*.py" -v
 ```
 
-Passing this suite demonstrates only the tested Python draft behavior. It is not formal assurance, Lean parity, or a security certification.
+Latest passing run: [Contracta 1.10 Python kernel — run 50037721418](https://github.com/Mujshanan/Contracta/actions/runs/50037721418). The run executed all 45 discovered Python tests, including the 1,200-envelope seeded sweep. Passing this suite demonstrates only the tested Python draft behavior. It is not formal assurance, Lean parity, or a security certification.
