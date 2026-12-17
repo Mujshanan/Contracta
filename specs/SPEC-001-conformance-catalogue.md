@@ -120,3 +120,23 @@ The SQLite adapter uses WAL, synchronous=FULL, and an immediate write transactio
 Recovery requires a separately provisioned recovery authority. The transition database does not itself establish the authority's identity or protect its private key. Local transition history is not tamper-proof against privileged database replacement or rollback.
 
 | ROOT-013 | process restarts after committed rotation | recover successor public key from history and verify it matches current root fingerprint | recovery continuity |
+
+
+## External monotonic-anchor conformance catalogue
+
+| ID | Condition | Required result | Layer |
+|---|---|---|---|
+| ANCHOR-001 | external anchor provisioned out-of-band and local state matches | coordinator may proceed | bootstrap and consistency |
+| ANCHOR-002 | anchor missing, unavailable, malformed, or unauthenticated | ABSTAIN; no local-only fallback | availability/authentication |
+| ANCHOR-003 | local sequence or policy digest is behind/ahead of anchor | ABSTAIN; require explicit reconciliation | rollback detection |
+| ANCHOR-004 | local root fingerprint, epoch, or transition digest differs | ABSTAIN; no trust decision | root continuity |
+| ANCHOR-005 | valid policy update and exact generation/digest CAS | anchor generation increments once; local cache follows | policy update |
+| ANCHOR-006 | stale or concurrent external CAS | operation does not update local state | concurrency |
+| ANCHOR-007 | external CAS succeeds but local cache write fails | ABSTAIN on subsequent inspection | partial commit |
+| ANCHOR-008 | valid root rotation | anchor records new root/epoch/digest while policy sequence and digest remain unchanged | root rotation |
+| ANCHOR-009 | local database restored from an older backup | ABSTAIN against newer external generation | privileged rollback |
+| ANCHOR-010 | anchor state digest does not match canonical state | ABSTAIN | integrity |
+| ANCHOR-011 | anchor not provisioned | ABSTAIN; application must not bootstrap from local state | trust bootstrap |
+| ANCHOR-012 | test-only in-memory anchor used | no production security claim | test boundary |
+
+The in-memory test double validates coordinator behavior only. It does not satisfy external independence, authenticated transport, protected credentials, hardware-backed monotonicity, or rollback-resistant failover.
