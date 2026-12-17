@@ -41,3 +41,13 @@ Status: normative draft inventory. Parser tests cover the implemented subset; de
 | SEM-004 | admitted evidence satisfying first matching rule | PASS | deferred evaluator |
 
 Zero-filled digest/signature values are shape fixtures only. Hash and signature are excluded from canonical identity; public key and key fingerprint are included. A supplied hash is nevertheless checked against the computed canonical digest; an incorrect hash rejects the document. The separate verifier checks Ed25519 over canonical bytes. Successful signature verification does not imply key trust or authorization.
+
+| TRUST-001 | matching key, valid signature, explicit requested scope | TRUSTED | trust policy |
+| TRUST-002 | unknown key or malformed policy | ABSTAIN | trust policy |
+| TRUST-003 | revoked key | REJECTED | trust policy |
+| TRUST-004 | key lacks requested scope | REJECTED | trust policy |
+| TRUST-005 | authorized key with invalid signature | REJECTED | trust policy |
+| TRUST-006 | duplicate key fingerprint in policy | ABSTAIN | trust policy |
+| TRUST-007 | invalid parser result | ABSTAIN | trust policy |
+
+The trust-policy reference layer assumes authenticated external policy provisioning. Its outcomes do not authenticate the policy source, provide trusted time, or prevent replay.
