@@ -244,6 +244,57 @@ class ContractaV2ParserTests(unittest.TestCase):
             parse_contract_body("not bytes")  # type: ignore[arg-type]
         self.assertEqual(ctx.exception.code, "INPUT_ENCODING")
 
+    def test_remaining_parser_and_integrity_attack_vectors(self):
+        body = body_of(self.source)
+        duplicate_evidence = body.replace(
+            b"1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact",
+            b"1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact"
+            b"\n2 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact",
+        )
+        multiple_defaults = body.replace(
+            b"2 clause: default verdict: ABSTAIN when: default",
+            b"2 clause: default verdict: ABSTAIN when: default\n"
+            b"3 clause: default verdict: ABSTAIN when: default",
+        )
+        unsupported_operator = body.replace(b"curr_norm <= 100", b"curr_norm != 100")
+        vectors = (
+            ("AT-21 unsupported_operator", unsupported_operator, "GRAMMAR_RULE"),
+            ("AT-22 missing_default", body.replace(
+                b"2 clause: default verdict: ABSTAIN when: default\n", b""),
+             "STATIC_VALIDATION"),
+            ("AT-23 multiple_defaults", multiple_defaults, "STATIC_VALIDATION"),
+            ("AT-25 duplicate_identifier", duplicate_evidence, "GRAMMAR_DUPLICATE"),
+        )
+        for name, mutated, expected in vectors:
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated)
+                self.assertEqual(ctx.exception.code, expected)
+
+        with self.subTest(name="AT-15 lone_surrogate_api_boundary"):
+            with self.assertRaises(ContractaV2Error) as ctx:
+                parse_contract_body("\ud800")  # type: ignore[arg-type]
+            self.assertEqual(ctx.exception.code, "INPUT_ENCODING")
+
+        with self.subTest(name="AT-19 untrusted_fingerprint"):
+            with self.assertRaises(ContractaV2Error) as ctx:
+                verify_signed_contract(self.source, self.manifest, "sha256:" + "0" * 64)
+            self.assertEqual(ctx.exception.code, "FINGERPRINT_MISMATCH")
+
+        with self.subTest(name="AT-26 signed_ast_substitution"):
+            substituted = self.source.replace(b"curr_norm <= 100", b"curr_norm <= 99")
+            with self.assertRaises(ContractaV2Error) as ctx:
+                verify_signed_contract(substituted, self.manifest, self.pin)
+            self.assertEqual(ctx.exception.code, "DIGEST_MISMATCH")
+
+    def test_nested_verified_ast_mutation_does_not_escape_copy(self):
+        result = verify_signed_contract(self.source, self.manifest, self.pin)
+        candidate = result.ast
+        candidate["rules"][0]["condition"]["value"] = 999999
+        candidate["evidence"][0]["upper"] = 0
+        self.assertEqual(result.ast["rules"][0]["condition"]["value"], 100)
+        self.assertEqual(result.ast["evidence"][0]["upper"], 1000000)
+
     def test_incomplete_artifact_bundle_rejected(self):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, self.manifest, self.pin,
