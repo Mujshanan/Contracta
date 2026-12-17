@@ -133,7 +133,7 @@
       "operation": "replace",
       "from": "-- end loop --",
       "to": "-- end loop",
-      "expected_code": "GRAMMAR_SECTION"
+      "expected_code": "GRAMMAR"
     },
     {
       "id": "duplicate_loop_clause",
