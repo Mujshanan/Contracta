@@ -35,19 +35,27 @@ The verification operation accepts one bounded JSON request on stdin or the auth
 - `checkpoint_hex`
 - `source_attestations_hex` (array)
 
-It does **not** accept trust fingerprints, source policies, evaluator allowlists, current time, or ledger path from the request. These come from the separately provisioned trust configuration. The configuration is a bounded regular non-symlink file, strict typed JSON, and must be canonical compact JSON. The ledger path must be absolute. The Linux socket mode also requires an explicit `allowed_client_uids` array; peer UIDs are checked using kernel-provided `SO_PEERCRED`.
+Challenge issuance is available only through authenticated Linux socket mode (not stdin/stdout). Send one JSON request: `{"operation":"issue_challenge","source_id":"sensor-A","ttl_seconds":300}`. The response returns a 256-bit `nonce`, issue time, and expiry. Deliver that nonce to the trusted measurement source for inclusion in its signed attestation. The verifier derives the candidate nonce from the submitted attestation but accepts it only when the ledger confirms that this exact source-bound challenge was issued, remains unexpired, and has not been consumed. Do not expose challenge issuance or returned nonces to untrusted agents.\n\nIt does **not** accept trust fingerprints, source policies, evaluator allowlists, current time, or ledger path from the request. These come from the separately provisioned trust configuration. The configuration is a bounded regular non-symlink file, strict typed JSON, and must be canonical compact JSON. The ledger path must be absolute. The Linux socket mode also requires an explicit `allowed_client_uids` array; peer UIDs are checked using kernel-provided `SO_PEERCRED`.
 
 Example configuration shape (values below are placeholders, not usable trust pins):
 
 ```json
-{"contract_signer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","authorizer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","checkpoint_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","allowed_evaluator_versions":["contracta.v2.evaluator.v1"],"evaluator_semantic_version":"contracta.v2.evaluator.v1","source_policies":[{"source_id":"sensor-A","fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","quantities":{"displacement":["mm"]},"allowed_methods":["method-v1"],"allowed_calibration_digests":["sha256:REPLACE_WITH_64_LOWERCASE_HEX"],"expected_nonce":"CHALLENGE_FROM_TRUSTED_ISSUER","max_age_seconds":300,"future_skew_seconds":5}],"nonce_ledger_path":"/var/lib/contracta/nonces.sqlite","allowed_client_uids":[1001]}
+{"contract_signer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","authorizer_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","checkpoint_fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","allowed_evaluator_versions":["contracta.v2.evaluator.v1"],"evaluator_semantic_version":"contracta.v2.evaluator.v1","source_policies":[{"source_id":"sensor-A","fingerprint":"sha256:REPLACE_WITH_64_LOWERCASE_HEX","quantities":{"displacement":["mm"]},"allowed_methods":["method-v1"],"allowed_calibration_digests":["sha256:REPLACE_WITH_64_LOWERCASE_HEX"],"max_age_seconds":300,"future_skew_seconds":5}],"nonce_ledger_path":"/var/lib/contracta/nonces.sqlite","allowed_client_uids":[1001]}
 ```
 
-Invoke it as:
+Invoke one-shot verification as:
 
 ```sh
 contracta-verifier --trust-config /etc/contracta/trust.json < request.json
 ```
+
+For the authenticated Linux service:
+
+```sh
+contracta-verifier --serve --trust-config /etc/contracta/trust.json --socket /run/contracta/verifier.sock
+```
+
+The service accepts challenge-issuance and verification requests over the socket. Clients must connect using the configured OS UID and close their write side after sending one JSON request.
 
 Success returns `ok: true`, contract/run/evidence identity, source count, and recalculated verdicts. Failure returns `ok: false` with a stable error code and message.
 
