@@ -41,5 +41,15 @@
     "TRAILER_ENCODING",
     "TRAILER_ENCODING",
     "SIGNATURE_INVALID"
+  ],
+  "manifest_digest_bad_chars": [
+    "z",
+    "i",
+    "y",
+    "j",
+    "h",
+    "p",
+    "h",
+    "v"
   ]
 }
