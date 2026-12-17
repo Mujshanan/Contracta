@@ -1,0 +1,187 @@
+{
+  "profile": "contracta.v2.parser-attack-catalog",
+  "version": 1,
+  "policy": "Each vector must be rejected as a protocol error. Mutations are applied to a known-valid v2 text fixture. Expected error codes are stable protocol categories, not implementation exception strings.",
+  "permanent_cases": [
+    {
+      "id": "AT-01",
+      "name": "long_line",
+      "mutation": "Make one line exceed 100 ASCII bytes.",
+      "expected": "INPUT_LIMIT"
+    },
+    {
+      "id": "AT-02",
+      "name": "duplicate_clause",
+      "mutation": "Duplicate a numbered clause within one section.",
+      "expected": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "AT-03",
+      "name": "nested_clause",
+      "mutation": "Insert a clause-like construct inside a clause value.",
+      "expected": "GRAMMAR"
+    },
+    {
+      "id": "AT-04",
+      "name": "content_after_end",
+      "mutation": "Append any non-trailer content after the end marker.",
+      "expected": "TRAILER_SHAPE"
+    },
+    {
+      "id": "AT-05",
+      "name": "out_of_sequence",
+      "mutation": "Skip, repeat, or reorder a section or clause number.",
+      "expected": "GRAMMAR_SEQUENCE"
+    },
+    {
+      "id": "AT-06",
+      "name": "homoglyph",
+      "mutation": "Replace an ASCII identifier character with a visually confusable non-ASCII character.",
+      "expected": "LEXICAL_ASCII"
+    },
+    {
+      "id": "AT-07",
+      "name": "hidden_space",
+      "mutation": "Insert tab, non-breaking space, or zero-width space.",
+      "expected": "LEXICAL_FORBIDDEN"
+    },
+    {
+      "id": "AT-08",
+      "name": "bidi_control",
+      "mutation": "Insert a bidirectional control character.",
+      "expected": "LEXICAL_FORBIDDEN"
+    },
+    {
+      "id": "AT-09",
+      "name": "mixed_line_endings",
+      "mutation": "Use CRLF or bare CR in any position.",
+      "expected": "LINE_ENDING"
+    },
+    {
+      "id": "AT-10",
+      "name": "duplicate_trailer",
+      "mutation": "Repeat or reorder a trailer key, or add an extra trailer line.",
+      "expected": "TRAILER_SHAPE"
+    },
+    {
+      "id": "AT-11",
+      "name": "unicode_digits",
+      "mutation": "Use non-ASCII decimal digits in section or clause numbering.",
+      "expected": "LEXICAL_ASCII"
+    },
+    {
+      "id": "AT-12",
+      "name": "empty_section",
+      "mutation": "Close a section without any required semantic clause.",
+      "expected": "GRAMMAR_SECTION"
+    },
+    {
+      "id": "AT-13",
+      "name": "sixth_section",
+      "mutation": "Insert an unrecognized sixth section.",
+      "expected": "GRAMMAR_SECTION"
+    },
+    {
+      "id": "AT-14",
+      "name": "nul_control",
+      "mutation": "Insert NUL, BEL, DEL, or another forbidden control byte.",
+      "expected": "LEXICAL_FORBIDDEN"
+    },
+    {
+      "id": "AT-15",
+      "name": "lone_surrogate",
+      "mutation": "Supply a string containing a lone Unicode surrogate to the API boundary.",
+      "expected": "INPUT_ENCODING"
+    },
+    {
+      "id": "AT-16",
+      "name": "oversized_document",
+      "mutation": "Exceed the total contract byte limit.",
+      "expected": "INPUT_LIMIT"
+    },
+    {
+      "id": "AT-17",
+      "name": "invalid_digest",
+      "mutation": "Use a digest with incorrect algorithm, length, or hex alphabet.",
+      "expected": "TRAILER_ENCODING"
+    },
+    {
+      "id": "AT-18",
+      "name": "invalid_signature_length",
+      "mutation": "Use a non-64-byte Ed25519 signature encoding.",
+      "expected": "TRAILER_ENCODING"
+    },
+    {
+      "id": "AT-19",
+      "name": "untrusted_fingerprint",
+      "mutation": "Supply a self-consistent signature from a key not in the external trust store.",
+      "expected": "FINGERPRINT_MISMATCH"
+    },
+    {
+      "id": "AT-20",
+      "name": "undeclared_evidence",
+      "mutation": "Reference an undeclared measurement in a rule.",
+      "expected": "STATIC_VALIDATION"
+    },
+    {
+      "id": "AT-21",
+      "name": "unsupported_operator",
+      "mutation": "Use an operator outside the frozen grammar.",
+      "expected": "GRAMMAR_RULE"
+    },
+    {
+      "id": "AT-22",
+      "name": "missing_default",
+      "mutation": "Remove the mandatory final default rule.",
+      "expected": "STATIC_VALIDATION"
+    },
+    {
+      "id": "AT-23",
+      "name": "multiple_defaults",
+      "mutation": "Declare more than one default rule.",
+      "expected": "STATIC_VALIDATION"
+    },
+    {
+      "id": "AT-24",
+      "name": "negative_or_reversed_bounds",
+      "mutation": "Use negative values or reversed/empty intervals where forbidden.",
+      "expected": "STATIC_VALIDATION"
+    },
+    {
+      "id": "AT-25",
+      "name": "duplicate_normalized_identifier",
+      "mutation": "Create identifiers that collide under the profile's normalization policy.",
+      "expected": "LEXICAL_IDENTIFIER"
+    },
+    {
+      "id": "AT-26",
+      "name": "signed_ast_substitution",
+      "mutation": "Sign one AST but attempt to evaluate a different AST.",
+      "expected": "DIGEST_MISMATCH"
+    },
+    {
+      "id": "AT-27",
+      "name": "nested_verified_state_mutation",
+      "mutation": "Attempt to mutate nested state after signature verification.",
+      "expected": "IMMUTABILITY_OR_REVALIDATION"
+    },
+    {
+      "id": "AT-28",
+      "name": "python_rust_differential",
+      "mutation": "Provide a fixture accepted by only one implementation or producing different canonical bytes.",
+      "expected": "CONFORMANCE_FAILURE"
+    },
+    {
+      "id": "AT-29",
+      "name": "reordered_log",
+      "mutation": "Reorder valid execution records.",
+      "expected": "PROVENANCE_REJECTION"
+    },
+    {
+      "id": "AT-30",
+      "name": "truncated_log",
+      "mutation": "Remove a record while retaining the terminal checkpoint.",
+      "expected": "PROVENANCE_REJECTION"
+    }
+  ]
+}
