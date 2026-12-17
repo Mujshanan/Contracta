@@ -139,6 +139,22 @@ class ContractaV2ParserTests(unittest.TestCase):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, self.manifest, "sha256:" + "0" * 64)
 
+
+    def test_line_limit_and_non_string_manifest_fields_rejected(self):
+        body = body_of(self.source)
+        oversized = body.replace(
+            b"1 requirement: deterministic_evaluator mandatory: true",
+            b"1 note: " + b"x" * 390,
+        )
+        with self.assertRaises(ContractaV2Error) as ctx:
+            parse_contract_body(oversized)
+        self.assertEqual(ctx.exception.code, "INPUT_LIMIT")
+        non_string = self.manifest.replace(
+            b'"generator":"fixture_generator"', b'"generator":1'
+        )
+        with self.assertRaises(ContractaV2Error):
+            verify_signed_contract(self.source, non_string, self.pin)
+
     def test_incomplete_artifact_bundle_rejected(self):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, self.manifest, self.pin,
