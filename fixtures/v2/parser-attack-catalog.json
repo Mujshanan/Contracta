@@ -6,7 +6,7 @@
     {
       "id": "AT-01",
       "name": "long_line",
-      "mutation": "Make one line exceed 100 ASCII bytes.",
+      "mutation": "Make one line exceed 384 ASCII bytes.",
       "expected": "INPUT_LIMIT"
     },
     {
