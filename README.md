@@ -13,6 +13,12 @@ Contracta has two layers:
 
 The Core v1 wire contract is specified in [CONTRACTA_V1_SPEC.md](CONTRACTA_V1_SPEC.md). Machine-readable schemas live in [schemas/](schemas/), with shared semantic vectors in [fixtures/v1/](fixtures/v1/).
 
+### Contracta Judgment Language 1.10
+
+A separate signed judgment-language profile is now being specified in [docs/contracta-1.10/](docs/contracta-1.10/). It introduces a six-section legal surface, canonical typed AST, bounded arrays, exact rational evaluation, first-match judgments, and source/semantic identity separation.
+
+This profile is **draft and not yet frozen**. It is intentionally namespaced separately from Contracta Core Wire v1 and experimental SC-01. Their verdict aggregation, evidence models, canonicalization profiles, and evaluation semantics are not interchangeable. See [CLS-004 versioning and compatibility](docs/contracta-1.10/CLS-004-versioning-and-compatibility.md).
+
 ## Assurance outcomes
 
 - **PASS:** every required obligation has adequate evidence at the declared assurance level.
@@ -27,7 +33,9 @@ A finite numerical experiment is not a proof of a universal contraction claim. E
 
 Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement. The Rust Core has a compiling parser, static validator, and initial evaluator. A separate Python SC-01 reference now implements the five-section signed-contract parser, canonical AST digest, Ed25519 signing, and verification against an independently pinned fingerprint. This is not yet the complete Python Core evaluator. Lean proofs and the signed execution-chain protocol remain future milestones. The higher-level DSL syntax is also still evolving.
 
-The proposed authorization and trust boundaries are documented in [the Contracta trust model and SC-01 protocol](docs/trust-model-and-sc01-protocol-v1.md). This document is a design proposal; it does not upgrade the experimental implementation to a normative or fully conforming protocol. The implementation choices and unresolved compatibility constraints are recorded in the [SC-01 protocol decision record](docs/sc01-protocol-decisions-v1.md).\n\nSee [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), the [error-handling contract](docs/error-handling.md), and the [fixed-point example](examples/fixed_point.contracta).
+The proposed authorization and trust boundaries are documented in [the Contracta trust model and SC-01 protocol](docs/trust-model-and-sc01-protocol-v1.md). This document is a design proposal; it does not upgrade the experimental implementation to a normative or fully conforming protocol. The implementation choices and unresolved compatibility constraints are recorded in the [SC-01 protocol decision record](docs/sc01-protocol-decisions-v1.md).
+
+See [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), the [error-handling contract](docs/error-handling.md), and the [fixed-point example](examples/fixed_point.contracta).
 
 ## Rust Core status
 
