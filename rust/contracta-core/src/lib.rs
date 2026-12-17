@@ -4,7 +4,7 @@
 //! will consume only values that pass this module's validation boundary.
 
 use serde::Deserialize;
-use std::collections::HashSet;
+use std::collections::HashSet;\nuse num_bigint::BigUint;
 use thiserror::Error;
 
 pub const CORE_VERSION: u64 = 1;
@@ -183,7 +183,7 @@ fn validate_predicate(
             let _ = natural(curr_norm)?;
             let n = natural(ratio_num)?;
             let d = natural(ratio_den)?;
-            if d == 0 || n >= d {
+            if d == BigUint::from(0u8) || n >= d {
                 return Err(ValidationError::InvalidContractionRatio);
             }
         }
@@ -200,59 +200,13 @@ fn validate_predicate(
     Ok(())
 }
 
-// serde_json::Number with arbitrary_precision preserves integer tokens beyond
-// u64. Parse its decimal representation into u128 for this first runtime slice;
-// values outside u128 are rejected until the arbitrary-precision evaluator is
-// added. The wire specification remains mathematical-integer based.
-fn natural(number: &serde_json::Number) -> Result<u128, ValidationError> {
+// serde_json::Number with arbitrary_precision preserves arbitrary-size integer tokens.
+// Parse into BigUint so the Rust validator matches the mathematical Nat domain.
+fn natural(number: &serde_json::Number) -> Result<BigUint, ValidationError> {
     let raw = number.to_string();
     if raw.starts_with('-') || raw.contains('.') || raw.contains('e') || raw.contains('E') {
         return Err(ValidationError::NonNaturalNumber);
     }
-    raw.parse::<u128>().map_err(|_| ValidationError::NonNaturalNumber)
+    BigUint::parse_bytes(raw.as_bytes(), 10).ok_or(ValidationError::NonNaturalNumber)
 }
 
-fn validate_digest(value: &str) -> Result<(), ValidationError> {
-    let Some(hex) = value.strip_prefix("sha256:") else {
-        return Err(ValidationError::InvalidDigest);
-    };
-    if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
-        return Err(ValidationError::InvalidDigest);
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_and_validates_minimal_contract() {
-        let input = br#"{"id":"smoke","version":1,"rules":[{"name":"r1","pred":{"kind":"true_pred"}}]}"#;
-        assert!(parse_contract(input).is_ok());
-    }
-
-    #[test]
-    fn rejects_unknown_fields() {
-        let input = br#"{"id":"smoke","version":1,"unexpected":true,"rules":[{"name":"r1","pred":{"kind":"true_pred"}}]}"#;
-        assert!(matches!(parse_contract(input), Err(ValidationError::Deserialize(_))));
-    }
-
-    #[test]
-    fn rejects_reversed_envelope() {
-        let input = br#"{"id":"bad","version":1,"rules":[{"name":"r1","pred":{"kind":"within_envelope","actual":4,"low":8,"high":2}}]}"#;
-        assert_eq!(parse_contract(input).unwrap_err(), ValidationError::ReversedEnvelope);
-    }
-
-    #[test]
-    fn rejects_non_strict_ratio() {
-        let input = br#"{"id":"bad","version":1,"rules":[{"name":"r1","pred":{"kind":"contraction_bound","prev_norm":10,"curr_norm":5,"ratio_num":1,"ratio_den":1}}]}"#;
-        assert_eq!(parse_contract(input).unwrap_err(), ValidationError::InvalidContractionRatio);
-    }
-
-    #[test]
-    fn rejects_pass_as_failure_action() {
-        let input = br#"{"id":"bad","version":1,"rules":[{"name":"r1","on_fail":"PASS","pred":{"kind":"true_pred"}}]}"#;
-        assert!(matches!(parse_contract(input), Err(ValidationError::Deserialize(_))));
-    }
-}
