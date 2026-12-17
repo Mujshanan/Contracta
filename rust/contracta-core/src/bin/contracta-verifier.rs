@@ -263,3 +263,33 @@ fn main() {
         std::process::exit(2);
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_decoder_rejects_uppercase_odd_and_oversized_payloads() {
+        assert_eq!(decode_hex("00ff", "test", 2).unwrap(), vec![0, 255]);
+        assert!(decode_hex("0F", "test", 2).is_err());
+        assert!(decode_hex("0", "test", 2).is_err());
+        assert!(decode_hex("0000", "test", 1).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unix_peer_credentials_match_kernel_reported_uid() {
+        use std::os::unix::net::{UnixListener, UnixStream};
+        use std::os::unix::fs::PermissionsExt;
+        let path = std::env::temp_dir().join(format!("contracta-peer-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let client = UnixStream::connect(&path).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        assert_eq!(peer_uid(&server).unwrap(), unsafe { libc::getuid() });
+        drop(client); drop(server); drop(listener);
+        let _ = std::fs::remove_file(path);
+    }
+}
