@@ -96,3 +96,5 @@ The policy authentication reference implementation verifies signatures and compa
 | STORE-008 | in-memory SQLite database requested | reject; persistent filesystem path required | durability |
 
 The SQLite adapter uses WAL, synchronous=FULL, and an immediate write transaction. These settings provide transactional local persistence under the filesystem and SQLite durability assumptions. They do not prevent an attacker with sufficient filesystem/backup privileges from replacing or restoring the database. Strong rollback resistance requires protected or externally anchored monotonic state. Root rotation/recovery is deliberately not automated; changing a pinned root requires a separately reviewed migration.
+
+| POLICY-011 | signed policy ID differs from the host-pinned expected policy ID, or expected ID is missing | ABSTAIN; do not create a new sequence namespace | policy identity gate |
