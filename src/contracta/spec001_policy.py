@@ -83,6 +83,7 @@ def verify_policy_envelope(
     *,
     pinned_root_public_key_hex: str | None,
     highest_accepted_sequence: int | None,
+    expected_policy_id: str | None,
 ) -> PolicyVerification:
     """Verify a root-signed policy and enforce a caller-maintained high-water mark.
 
@@ -142,6 +143,11 @@ def verify_policy_envelope(
         policy = TrustPolicy(raw["version"], raw["policy_id"], tuple(entries))
         if not _policy_is_well_formed(policy):
             return abstain("policy validation failed")
+        if (
+            type(expected_policy_id) is not str
+            or policy.policy_id != expected_policy_id
+        ):
+            return abstain("policy ID does not match out-of-band expected identity")
         signature_hex = envelope["signature"]
         if type(signature_hex) is not str or not re.fullmatch(
             r"[0-9a-fA-F]{128}", signature_hex
@@ -181,6 +187,7 @@ def evaluate_authenticated_signer_trust(
     *,
     pinned_root_public_key_hex: str | None,
     highest_accepted_sequence: int | None,
+    expected_policy_id: str,
     required_scope: str,
     persist_sequence: Callable[
         [int | None, int, str, str, str], bool
@@ -204,6 +211,7 @@ def evaluate_authenticated_signer_trust(
         envelope_bytes,
         pinned_root_public_key_hex=pinned_root_public_key_hex,
         highest_accepted_sequence=highest_accepted_sequence,
+        expected_policy_id=expected_policy_id,
     )
     if (
         verification.verdict != PolicyVerdict.TRUSTED
