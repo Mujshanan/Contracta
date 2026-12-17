@@ -49,6 +49,20 @@
       "from": "\"generator\":\"fixture_generator\"",
       "to": "\"generator\":\"fixture_generator\",\"unexpected\":{\"x\":\"1\",\"x\":\"2\"}",
       "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "malformed_digest_encoding",
+      "operation": "replace",
+      "from": "\"contract_core_digest\":\"sha256:2329",
+      "to": "\"contract_core_digest\":\"sha256:z329",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "missing_required_manifest_key",
+      "operation": "replace",
+      "from": "\"exam_spec_digest\"",
+      "to": "\"exam_spec_digestx\"",
+      "expected_code": "STATIC_VALIDATION"
     }
   ]
 }
