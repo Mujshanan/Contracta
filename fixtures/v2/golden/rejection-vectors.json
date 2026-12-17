@@ -43,6 +43,13 @@
       "from": "curr_norm <= 100",
       "to": "missing <= 100",
       "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "unsupported_operator",
+      "operation": "replace",
+      "from": "curr_norm <= 100",
+      "to": "curr_norm != 100",
+      "expected_code": "GRAMMAR_RULE"
     }
   ]
 }
