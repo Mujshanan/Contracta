@@ -330,6 +330,7 @@ class ContractaV2ParserTests(unittest.TestCase):
     def test_shared_rejection_vectors_match_protocol_categories(self):
         vectors = json.loads(read("rejection-vectors.json"))
         self.assertEqual(vectors["profile"], "contracta.v2.rejection-vectors")
+        self.assertEqual(len(vectors["vectors"]), 21)
         body = body_of(self.source)
         for vector in vectors["vectors"]:
             with self.subTest(vector=vector["id"]):
