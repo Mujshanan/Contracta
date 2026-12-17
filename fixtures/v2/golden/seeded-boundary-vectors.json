@@ -1,0 +1,20 @@
+{
+  "profile": "contracta.v2.seeded-boundary-vectors",
+  "version": 1,
+  "generator": "xorshift32",
+  "seed": 1831565813,
+  "note": "Committed deterministic boundary corpus. Both implementations consume these exact values; this is bounded property-style testing, not coverage-guided fuzzing.",
+  "signature_hex_lengths": [
+    126,
+    127,
+    129,
+    130
+  ],
+  "document_lengths": [
+    65537,
+    65538,
+    65541,
+    65549,
+    65563
+  ]
+}
