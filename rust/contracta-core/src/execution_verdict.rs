@@ -86,3 +86,107 @@ pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, ev
     if closures.len() != results.len() { return reject("EVAL_LOG_BINDING", "log record count mismatch"); }
     Ok(results)
 }
+
+
+#[cfg(test)]
+mod verified_bundle_binding_tests {
+    use super::*;
+    use crate::execution_sources::VerifiedEvidenceBundle;
+    use sha2::{Digest, Sha256};
+    use serde_json::{json, Value};
+    use std::fs;
+
+    const LOG_DOMAIN: &[u8] = b"contracta.v2.execution-record.v1:";
+    const GENESIS: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+
+    fn vectors() -> Value {
+        serde_json::from_slice(&fs::read("../../fixtures/v2/golden/independent-verdict-vectors.json").unwrap()).unwrap()
+    }
+    fn contract() -> VerifiedContract {
+        let root = "../../fixtures/v2/golden";
+        let source = fs::read(format!("{root}/minimal.contracta")).unwrap();
+        let manifest = fs::read(format!("{root}/minimal.manifest.json")).unwrap();
+        let golden: Value = serde_json::from_slice(&fs::read(format!("{root}/golden-vectors.json")).unwrap()).unwrap();
+        crate::v2::verify_signed_contract(&source, &manifest, golden["trust_pin"].as_str().unwrap(), None).unwrap()
+    }
+    fn bundle(contract: &VerifiedContract, now: i64) -> VerifiedEvidenceBundle {
+        let attestation = format!("sha256:{}", "2".repeat(64));
+        VerifiedEvidenceBundle { data: json!({
+            "run_id":"run_eval_001",
+            "contract_digest":contract.digest,
+            "evidence_digest":format!("sha256:{}","1".repeat(64)),
+            "source_attestation_digests":[attestation],
+            "source_claims":[{
+                "attestation_digest":attestation,
+                "run_id":"run_eval_001",
+                "contract_digest":contract.digest,
+                "source_id":"solver",
+                "evidence_id":"curr_norm",
+                "unit":"count",
+                "value_decimal":"50",
+                "uncertainty_decimal":"0",
+                "measured_at_unix":now
+            }]
+        })}
+    }
+    fn log(run: &str, contract: &str, evidence: &str, refs: Vec<Value>) -> Vec<u8> {
+        let mut row = json!({
+            "protocol_version":"contracta.v2.execution-log.v1",
+            "evaluator_semantic_version":"contracta.v2.evaluator.v1",
+            "contract_digest":contract,
+            "run_id":run,
+            "evidence_digest":evidence,
+            "source_attestations":refs,
+            "selected_clause":"pass_small",
+            "verdict":"PASS",
+            "assurance_grade":"SOURCE_ATTESTED",
+            "step_index":0,
+            "previous_closure_digest":GENESIS
+        });
+        let mut payload = LOG_DOMAIN.to_vec();
+        payload.extend_from_slice(&serde_json::to_vec(&row).unwrap());
+        row["closure_digest"] = Value::String(format!("sha256:{:x}", Sha256::digest(payload)));
+        let mut bytes = serde_json::to_vec(&row).unwrap();
+        bytes.push(b'\\n');
+        bytes
+    }
+
+    #[test]
+    fn rust_consumes_each_shared_verified_bundle_binding_vector_independently() {
+        let c = contract();
+        let f = vectors();
+        let now = f["now_unix"].as_i64().unwrap();
+        for vector in f["verified_bundle_negative_vectors"].as_array().unwrap() {
+            let mut e = bundle(&c, now);
+            let mut run = "run_eval_001".to_string();
+            let mut digest = e.evidence_digest().to_string();
+            let mut refs = e.source_attestation_digests().to_vec();
+            match vector["operation"].as_str().unwrap() {
+                "run_mismatch" => run = "other_run".into(),
+                "contract_mismatch" => e.data["contract_digest"] = Value::String(format!("sha256:{}","3".repeat(64))),
+                "digest_mismatch" => digest = format!("sha256:{}","4".repeat(64)),
+                "attestation_set_mismatch" => refs.clear(),
+                operation => panic!("unknown vector operation: {operation}")
+            }
+            let err = recalculate_execution_log(
+                &log(&run, &c.digest, &digest, refs), &c, &e, now, "contracta.v2.evaluator.v1"
+            ).unwrap_err();
+            assert_eq!(err.code, vector["expected_code"].as_str().unwrap(), "{}", vector["id"]);
+        }
+    }
+
+    #[test]
+    fn first_match_rule_order_is_preserved() {
+        let ast = json!({"rules":[
+            {"clause_id":"first","verdict":"PASS","condition":{"kind":"compare","field_id":"x","operator":"<=","value":50}},
+            {"clause_id":"default","verdict":"ABSTAIN","condition":{"kind":"default"}}
+        ]});
+        let mut values = std::collections::BTreeMap::new();
+        values.insert("x".to_string(), 50);
+        assert_eq!(first_match(&ast, &values).unwrap(), ("PASS".into(), "first".into()));
+        values.insert("x".to_string(), 51);
+        assert_eq!(first_match(&ast, &values).unwrap(), ("ABSTAIN".into(), "default".into()));
+        values.clear();
+        assert_eq!(first_match(&ast, &values).unwrap(), ("ABSTAIN".into(), "first".into()));
+    }
+}
