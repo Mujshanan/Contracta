@@ -3,15 +3,15 @@ from __future__ import annotations
 import hashlib
 import json
 
-import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from contracta.spec001_trust import TrustPolicy, TrustedKey
+from contracta.spec001_trust import TrustPolicy, TrustedKey, TrustVerdict
 from contracta.spec001_policy import (
     PolicyVerdict,
     canonical_policy_bytes,
     verify_policy_envelope,
+    evaluate_authenticated_signer_trust,
 )
 
 
@@ -99,8 +99,24 @@ def test_invalid_high_water_mark_or_key_abstains():
     assert verify(envelope(), root="not-a-key").verdict == PolicyVerdict.ABSTAIN
 
 
-def test_canonical_policy_is_order_independent_for_key_entries():
-    first = TrustPolicy("SPEC-001-TRUST/1", "p", ())
-    assert canonical_policy_bytes(first, 1) == canonical_policy_bytes(first, 1)
-    with pytest.raises(ValueError):
-        canonical_policy_bytes(first, True)
+def test_canonical_policy_sorts_key_entries_and_rejects_boolean_sequence():
+    second_public = Ed25519PrivateKey.from_private_bytes(b"z" * 32).public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    ).hex()
+    second_fingerprint = hashlib.sha256(bytes.fromhex(second_public)).hexdigest()
+    first = TrustedKey(SIGNER_FINGERPRINT, SIGNER_PUBLIC, ("contract.verify",))
+    second = TrustedKey(second_fingerprint, second_public, ("contract.verify",))
+    forward = TrustPolicy("SPEC-001-TRUST/1", "p", (first, second))
+    reverse = TrustPolicy("SPEC-001-TRUST/1", "p", (second, first))
+    assert canonical_policy_bytes(forward, 1) == canonical_policy_bytes(reverse, 1)
+    try:
+        canonical_policy_bytes(forward, True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("boolean sequence must be rejected")
+
+
+def test_unauthenticated_policy_cannot_authorize_a_contract_signer():
+    result = verify(envelope())
+    assert evaluate_authenticated_signer_trust(None, result, "contract.verify") is TrustVerdict.ABSTAIN
