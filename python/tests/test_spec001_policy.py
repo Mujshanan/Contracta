@@ -45,7 +45,7 @@ def signed_contract():
         "¶0.0 trailer\n"
         + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\n"
         + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\n"
-        + "├── ¶0.3 pub := ed25519:" + SIGNER_PUBLIC.hex() + "\n"
+        + "├── ¶0.3 pub := ed25519:" + SIGNER_PUBLIC + "\n"
         + "└── ¶0.4 key := sha256:" + SIGNER_FINGERPRINT + "\n"
     )
     source = BASE_CONTRACT.replace("END CONTRACT", trailer + "END CONTRACT")
