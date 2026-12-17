@@ -39,7 +39,7 @@ struct SourcePolicy {
     future_skew_seconds: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct TrustConfig {
     contract_signer_fingerprint: String,
