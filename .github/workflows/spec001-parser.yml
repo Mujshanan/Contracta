@@ -18,6 +18,7 @@ on:
       - "python/tests/test_spec001_root.py"
       - "python/tests/test_spec001_anchor.py"
       - "python/tests/test_spec001_dynamodb_anchor.py"
+      - "python/tests/test_spec001_dynamodb_live.py"
       - "specs/**"
       - "docs/spec001-aws-dynamodb-anchor.md"
       - "infra/aws/**"
@@ -40,6 +41,7 @@ on:
       - "python/tests/test_spec001_root.py"
       - "python/tests/test_spec001_anchor.py"
       - "python/tests/test_spec001_dynamodb_anchor.py"
+      - "python/tests/test_spec001_dynamodb_live.py"
       - "specs/**"
       - "docs/spec001-aws-dynamodb-anchor.md"
       - "infra/aws/**"
@@ -58,4 +60,4 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest
       - run: python -m pip install -e ".[aws-anchor]"
-      - run: PYTHONPATH=src pytest -q python/tests/test_spec001.py python/tests/test_spec001_policy.py python/tests/test_spec001_policy_store.py python/tests/test_spec001_root.py python/tests/test_spec001_anchor.py python/tests/test_spec001_dynamodb_anchor.py
+      - run: PYTHONPATH=src pytest -q python/tests/test_spec001.py python/tests/test_spec001_policy.py python/tests/test_spec001_policy_store.py python/tests/test_spec001_root.py python/tests/test_spec001_anchor.py python/tests/test_spec001_dynamodb_anchor.py python/tests/test_spec001_dynamodb_live.py
