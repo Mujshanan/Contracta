@@ -89,7 +89,7 @@ class IndependentVerdictTests(unittest.TestCase):
     "assurance_grade":"SOURCE_ATTESTED","step_index":0,
     "previous_closure_digest":"sha256:"+"0"*64}
    record["closure_digest"]="sha256:"+hashlib.sha256(DOMAIN+_canonical(record)).hexdigest()
-   raw_log=_canonical(record)+b"\\n"
+   raw_log=_canonical(record)+b"\n"
    authorization={"protocol_version":"contracta.v2.run-authorization.v1","authorization_id":"auth_"+case,
     "run_id":run_id,"contract_digest":contract.digest,"evaluator_semantic_version":"contracta.v2.evaluator.v1",
     "evidence_digest":evidence_digest,"authorizer_fingerprint":auth_fp,"public_key":public_hex(auth_key)}
