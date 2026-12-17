@@ -34,13 +34,13 @@ No cryptographic bypass was observed in the inspected pin-comparison paths. The 
 
 ### F-AT32-03 — Nonce replay prevention is not durable or atomic
 
-**Severity: High; production blocker for replay-sensitive evidence.**
+**Severity: Mitigated by an experimental Rust ledger prototype; production gate remains open pending deployment review.**
 
 Source verification checks the externally configured `expected_nonce` and rejects values listed in `consumed_nonces`. It also rejects duplicate nonces within one verifier invocation. However, `consumed_nonces` is a caller-provided snapshot; verification does not atomically reserve or persist a nonce. The end-to-end tests pass an empty consumed-nonce collection. The same still-valid signed attestation can therefore be submitted again if the caller again supplies an empty/stale set and the run/contract bindings remain the same.
 
 The run/contract binding prevents simple cross-run substitution, but does not provide one-time-use semantics. A static expected nonce is not a substitute for durable consumption.
 
-**Disposition:** Add a durable nonce ledger with atomic compare-and-consume semantics, scoped to source identity and challenge/run context. Persist the consumption result before issuing a trusted capability. Define retry/idempotency behavior and crash recovery. Until then, label nonce checking as challenge matching plus caller-supplied replay screening, not replay protection.
+**Remediation implemented:** Rust now provides a SQLite ledger with a unique `(source_id, nonce_hash)` key, `BEGIN IMMEDIATE` atomic batch insertion, WAL, `synchronous=FULL`, persistence across reopen, duplicate rejection, rollback on mixed batches, and concurrent-consumer tests. A new typed verifier entry point commits nonce consumption before issuing its capability. A lost response after commit intentionally consumes the nonce; callers must obtain a fresh challenge. The Python verifier still has caller-supplied replay state only. Production use remains gated on a dedicated service identity, protected local database path/backups, trusted challenge issuance, clock policy, and independent deployment review.
 
 ### F-AT32-04 — Cross-language policy ambiguity found and fixed
 
@@ -77,9 +77,9 @@ This was a source-level adversarial review of the current branch and visible tes
 
 AT-32 must remain **experimental / not production-certified** until:
 
-1. Python is removed from the hostile-code trust boundary or isolated behind a trusted process boundary.
+1. The Rust worker is deployed behind a trusted supervisor/IPC boundary under a dedicated OS identity; the current single-request worker binary is not sufficient by itself.
 2. Trust pins are provisioned and updated through an authenticated, auditable trust-store mechanism.
-3. Nonce consumption is durable, atomic, and tested under concurrency and crash/retry conditions.
+3. The Rust nonce-ledger prototype is deployed behind a dedicated OS identity with protected storage, backup/recovery, trusted challenge issuance, and crash/retry procedures; Python must not be used as the security authority.
 4. Shared Python/Rust boundary vectors cover timestamp and policy-type limits in addition to the existing natural-number parity vectors.
 5. The duplicate-policy fix passes CI on the exact reviewed commit.
 6. An independent reviewer examines the final protocol, implementation, deployment configuration, and threat model.
