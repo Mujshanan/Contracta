@@ -2,6 +2,7 @@ import hashlib
 import unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from contracta_sc01 import (
     ContractaSC01Error,
@@ -13,7 +14,7 @@ from contracta_sc01 import (
 )
 
 BODY = """¶1.0 identity:
-¶1.1 ├── name: bar_step_check
+¶1.1 ├── name: bar-step-check
 ¶1.2 ├── version: 1
 ¶1.3 ├── formatter: 1
 ¶1.4 ├── signer: mujshanan
@@ -45,7 +46,7 @@ class SignedContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.key = Ed25519PrivateKey.generate()
         cls.signed = sign_contract_body(BODY, cls.key)
-        pub = cls.key.public_key().public_bytes_raw()
+        pub = cls.key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
         cls.fingerprint = "sha256:" + hashlib.sha256(pub).hexdigest()
 
     def test_valid_signed_contract_verifies(self):
