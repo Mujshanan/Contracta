@@ -182,15 +182,18 @@ def evaluate_authenticated_signer_trust(
     pinned_root_public_key_hex: str | None,
     highest_accepted_sequence: int | None,
     required_scope: str,
-    persist_sequence: Callable[\n        [int | None, int, str, str, str], bool\n    ] | None,
+    persist_sequence: Callable[
+        [int | None, int, str, str, str], bool
+    ] | None,
 ) -> tuple[TrustVerdict, PolicyVerification]:
     """Authenticate, durably advance policy sequence, then authorize a signer.
 
     The function deliberately accepts raw envelope bytes, never a
     caller-constructible PolicyVerification as an authentication capability.
-    persist_sequence must implement an atomic compare-and-set from the supplied
-    previous high-water mark to the verified sequence, and return True only
-    after rollback-resistant durable persistence succeeds.
+    persist_sequence must atomically compare-and-set the supplied previous
+    sequence and bind policy ID, pinned-root fingerprint, and policy digest.
+    It returns True only after durable persistence succeeds. Rollback resistance
+    remains a property of the host storage and operational controls.
     """
     if type(parse_result) is not ParseResult or not parse_result.ok:
         return TrustVerdict.ABSTAIN, PolicyVerification(
@@ -217,8 +220,15 @@ def evaluate_authenticated_signer_trust(
             reason="durable sequence persistence callback required",
         )
     try:
+        root_fingerprint = hashlib.sha256(
+            bytes.fromhex(pinned_root_public_key_hex)
+        ).hexdigest()
         persisted = persist_sequence(
-            highest_accepted_sequence, verification.sequence
+            highest_accepted_sequence,
+            verification.sequence,
+            verification.policy.policy_id,
+            root_fingerprint,
+            verification.digest_sha256,
         )
     except Exception:
         persisted = False
