@@ -20,18 +20,18 @@ This isolated experiment models:
 python -m unittest -v
 ```
 
-The reference suite contains 16 tests. It exercises valid PASS/FAIL/ABSTAIN paths, fail-closed admission, missing and unknown admission checks, absent or mismatched certificates, untrusted attestations, stale revisions, nonce replay, corrected evidence, terminal rejection and illegal transition attempts.
+The reference suite contains 18 tests. It exercises valid PASS/FAIL/ABSTAIN paths, fail-closed admission, missing and unknown admission checks, absent or mismatched certificates, untrusted attestations, stale revisions, nonce replay, corrected evidence, terminal rejection and illegal transition attempts.
 
 ## Security boundary and limitations
 
 This is a semantic transition model, not a production security boundary.
 
-1. Python certificate-check and attestation-verification booleans represent results from trusted verifier interfaces. An untrusted caller must never be allowed to set them.
+1. Python certificate-check and attestation-verification booleans represent trusted verifier outputs. The tests explicitly show that the model itself does not authenticate those booleans: a caller able to construct these objects can forge them. A production boundary must accept verifier-produced opaque results, not caller-supplied flags.
 2. The model does not implement canonicalization, SHA-256, Ed25519, trusted-key provisioning, revocation, trusted time, nonce storage or replay-database atomicity.
 3. Nonempty identity strings are placeholders for validated canonical identities; digest syntax and revision policy are not implemented here.
 4. A signature authenticates a payload under a key; it does not prove physical measurement truth or model adequacy.
 5. The Lean file is an initial formal specification, not a compiled or kernel-checked proof. Python/Lean correspondence has not been established.
-6. Python dataclasses are not tamper-proof. This model tests transition rules; it must not be deployed as a verifier or used to claim adversarial runtime security.
+6. Python dataclasses are not tamper-proof; frozen dataclasses still permit direct construction. The model tests transition rules and release-invariant detection, not adversarial runtime security. It must not be deployed as a verifier.
 
 ## Release-gate invariant
 
