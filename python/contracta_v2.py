@@ -97,7 +97,10 @@ def section(lines: list[str], pos: int, name: str) -> tuple[list[str], int]:
         m = re.fullmatch(r"([1-9][0-9]*) (.+)", lines[pos])
         if not m:
             reject("GRAMMAR", f"invalid clause syntax in section {name}")
-        if int(m.group(1)) != len(clauses) + 1:
+        number = int(m.group(1))
+        if number <= len(clauses):
+            reject("GRAMMAR_DUPLICATE", f"duplicate clause number in {name}")
+        if number != len(clauses) + 1:
             reject("GRAMMAR_SEQUENCE", f"nonsequential clause number in {name}")
         clauses.append(m.group(2))
         if len(clauses) > MAX_CLAUSES_PER_SECTION:
@@ -187,7 +190,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
     evidence, evidence_ids = [], set()
     ev_re = re.compile(
         r"field: ([a-z][a-z0-9_]{0,63}) type: nat unit: ([a-z][a-z0-9_]{0,63}) "
-        r"lower: (0|[1-9][0-9]*) upper: (0|[1-9][0-9]*) "
+        r"lower: (0|[1-9][0-9]*|-[1-9][0-9]*) upper: (0|[1-9][0-9]*|-[1-9][0-9]*) "
         r"source: ([a-z][a-z0-9_]{0,63}) freshness_ms: (0|[1-9][0-9]*) uncertainty: exact\Z"
     )
     for line in evs:
@@ -198,7 +201,12 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
         if field in evidence_ids:
             reject("GRAMMAR_DUPLICATE", f"duplicate evidence field {field}")
         evidence_ids.add(field)
-        lo, hi, fresh = uint(lo_s, "lower bound"), uint(hi_s, "upper bound"), uint(fresh_s, "freshness")
+        lo, hi = int(lo_s), int(hi_s)
+        fresh = uint(fresh_s, "freshness")
+        if lo < 0 or hi < 0:
+            reject("STATIC_VALIDATION", f"negative bounds are forbidden for {field}")
+        if lo > MAX_UINT or hi > MAX_UINT:
+            reject("STATIC_VALIDATION", f"bounds exceed the permitted range for {field}")
         if lo > hi:
             reject("STATIC_VALIDATION", f"reversed bounds for {field}")
         evidence.append({"field_id": field, "quantity_type": "nat", "unit": unit,
@@ -231,7 +239,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
                       "condition": {"kind": "compare", "field_id": field,
                                     "operator": op, "value": uint(val, "rule value")}})
     if not default:
-        reject("GRAMMAR_RULE", "mandatory ABSTAIN default is missing")
+        reject("STATIC_VALIDATION", "mandatory ABSTAIN default is missing")
 
     if len(loops) != 1 or not loops[0].startswith("max_steps: "):
         reject("STATIC_VALIDATION", "loop requires exactly one max_steps clause")
