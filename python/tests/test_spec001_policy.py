@@ -42,11 +42,11 @@ END CONTRACT
 
 def signed_contract():
     trailer = (
-        "¶0.0 trailer\\n"
-        + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\\n"
-        + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\\n"
-        + "├── ¶0.3 pub := ed25519:" + SIGNER_PUBLIC.hex() + "\\n"
-        + "└── ¶0.4 key := sha256:" + SIGNER_FINGERPRINT + "\\n"
+        "¶0.0 trailer\n"
+        + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\n"
+        + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\n"
+        + "├── ¶0.3 pub := ed25519:" + SIGNER_PUBLIC.hex() + "\n"
+        + "└── ¶0.4 key := sha256:" + SIGNER_FINGERPRINT + "\n"
     )
     source = BASE_CONTRACT.replace("END CONTRACT", trailer + "END CONTRACT")
     parsed = parse_contract(source)
@@ -54,11 +54,11 @@ def signed_contract():
     digest = hashlib.sha256(canonical).hexdigest()
     signature = SIGNER_PRIVATE.sign(canonical).hex()
     source = re.sub(
-        r"(¶0\\.1 hash := sha256:)[0-9a-fA-F]{64}",
+        r"(¶0\.1 hash := sha256:)[0-9a-fA-F]{64}",
         lambda m: m.group(1) + digest, source, count=1,
     )
     return re.sub(
-        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        r"(¶0\.2 sig := ed25519:)[0-9a-fA-F]{128}",
         lambda m: m.group(1) + signature, source, count=1,
     )
 
