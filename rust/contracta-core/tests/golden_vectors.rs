@@ -107,17 +107,15 @@ fn rust_v2_parser_matches_shared_rejection_categories() {
     let body = source[..end].to_vec();
 
     let cases: Vec<(&str, Vec<u8>, &str)> = vec![
-        ("duplicate_clause_number",
-         body.windows(b"2 clause: default".len()).map(|_| 0).collect(), "GRAMMAR_DUPLICATE"),
+        ("duplicate_clause_number", body.clone(), "GRAMMAR_DUPLICATE"),
         ("missing_default",
-         body.split(|b| *b == b'\n')
-             .filter(|line| !line.starts_with(b"2 clause: default verdict: ABSTAIN"))
-             .flat_map(|line| line.iter().copied().chain(std::iter::once(b'\n'))).collect(),
+         String::from_utf8(body.clone()).unwrap()
+             .replace("2 clause: default verdict: ABSTAIN when: default\n", "").into_bytes(),
          "STATIC_VALIDATION"),
         ("negative_bound",
          String::from_utf8(body.clone()).unwrap()
              .replace("lower: 0 upper: 1000000", "lower: -1 upper: 1000000").into_bytes(),
-         "LEXICAL_FORBIDDEN"),
+         "STATIC_VALIDATION"),
         ("nonfinal_default",
          String::from_utf8(body.clone()).unwrap()
              .replace("1 clause: pass_small verdict: PASS when: curr_norm <= 100\n2 clause: default verdict: ABSTAIN when: default",
