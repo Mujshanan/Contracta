@@ -213,3 +213,28 @@ def test_compare_and_set_rejects_stale_generation_without_mutation():
         next_state=state(3, b"policy-3"),
     )
     assert anchor.read("policyA").generation == 2
+
+def test_anchor_account_guardrail_denies_direct_data_mutation_and_table_rollback():
+    import json
+    from pathlib import Path
+
+    policy = json.loads(Path("infra/aws/spec001-anchor-protection-scp.json").read_text())
+    statements = {item["Sid"]: item for item in policy["Statement"]}
+    writes = statements["DenyAnchorItemMutationExceptWorkloadWriter"]
+    assert writes["Effect"] == "Deny"
+    assert set(writes["Action"]) >= {
+        "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem",
+        "dynamodb:BatchWriteItem", "dynamodb:TransactWriteItems",
+    }
+    assert writes["Condition"]["ArnNotLike"]["aws:PrincipalArn"].endswith(
+        ":role/ContractaAnchorWriter"
+    )
+    rollback = statements["DenyAnchorTableReplacementAndTopologyChanges"]
+    assert set(rollback["Action"]) >= {
+        "dynamodb:DeleteTable", "dynamodb:RestoreTableFromBackup",
+        "dynamodb:RestoreTableToPointInTime", "dynamodb:UpdateTable",
+        "dynamodb:UpdateGlobalTable", "dynamodb:DeleteGlobalTable",
+    }
+    protected_role = statements["DenyWriterRoleTrustAndPolicyMutation"]
+    assert protected_role["Effect"] == "Deny"
+    assert "iam:UpdateAssumeRolePolicy" in protected_role["Action"]
