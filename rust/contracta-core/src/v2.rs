@@ -132,6 +132,10 @@ pub fn parse_contract_body(raw:&[u8])->Result<Value,V2Error>{
             return err("GRAMMAR_RULE","unsupported comparison operator");
         }
         if !ident(field)||!fields.contains(field){return err("STATIC_VALIDATION",format!("undeclared evidence field {field}"));}
+        if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit())
+            || (value.len() > 1 && value.starts_with('0')) {
+            return err("GRAMMAR_RULE","invalid canonical rule integer");
+        }
         let value=uint(value,"rule value",false)?;
         rules.push(json!({"clause_id":cid,"verdict":verdict,"condition":{"kind":"compare","field_id":field,"operator":op,"value":value}}));
     }
