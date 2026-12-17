@@ -201,7 +201,7 @@ mod tests {
                 ledger.consume_batch(&[item("one-shot", "sensor-A")]).is_ok()
             }));
         }
-        let winners = joins.into_iter().filter(|j| j.join().unwrap()).count();
+        let winners = joins.into_iter().map(|j| j.join().unwrap()).filter(|won| *won).count();
         assert_eq!(winners, 1);
         let ledger = NonceLedger::open(&p).unwrap();
         assert_eq!(ledger.consumed_count().unwrap(), 1);
