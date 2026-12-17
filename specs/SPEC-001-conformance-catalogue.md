@@ -12,10 +12,12 @@ Status: normative draft inventory. Parser tests cover the implemented subset; de
 | PATH-003 | duplicate path | DUPLICATE_PATH | parser |
 | TREE-001 | connector depth matches path | accept | parser |
 | TREE-002 | connector depth differs | TREE_MISMATCH | parser |
+| TREE-003 | connector-derived parent differs from path parent | TREE_MISMATCH | parser |
 | GAP-001 | dense sibling ordinals | accept | parser |
 | GAP-002 | missing sibling ordinal | GAP | parser |
 | CONT-001 | dangling operator at EOF or before next node | CONTINUATION_ERROR | parser |
 | CONT-004 | continuation is not more deeply indented | UNNUMBERED_CLAUSE | parser |
+| CONT-005 | open expression at EOF without closing delimiter | CONTINUATION_ERROR | parser |
 | CONT-002 | free-standing clause | UNNUMBERED_CLAUSE | parser |
 | CONT-003 | indented continuation | preserve LF continuation | parser |
 | CAN-001 | blank/guide-line changes | same canonical bytes | canonicalizer |
