@@ -1,4 +1,4 @@
-name: Rust Core
+name: Contracta Core
 
 on:
   push:
@@ -7,17 +7,17 @@ on:
       - "fixtures/v1/**"
       - "python/**"
       - "pyproject.toml"
-      - "python/**"
-      - "pyproject.toml"
       - ".github/workflows/rust-core.yml"
   pull_request:
     paths:
       - "rust/contracta-core/**"
       - "fixtures/v1/**"
+      - "python/**"
+      - "pyproject.toml"
       - ".github/workflows/rust-core.yml"
 
 jobs:
-  test:
+  rust-core:
     runs-on: ubuntu-latest
     defaults:
       run:
