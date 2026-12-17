@@ -1,0 +1,46 @@
+# SPEC-001 — Readable Contract Language
+
+**Status:** Normative Draft (experimental; isolated from Contracta 1.10/Core v1/SC-01)  
+**Version:** 0.1.0-draft
+
+## 1. Scope and authority
+SPEC-001 defines a readable display format whose parsed canonical AST, not presentation text, is authoritative for identity. Invalid display documents MUST fail closed. This draft does not alter existing normative profiles.
+
+## 2. Character repertoire
+Permitted: printable ASCII U+0020–U+007E, TAB, CR, LF, and exactly ¶ ├ └ │ ─ ✓ ✗ ◐. Any other code point produces BAD_GLYPH with one-based line/column and zero-based UTF-8 byte offset.
+
+Delimiters are ASCII lines CONTRACT <identifier> and END CONTRACT. The earlier § delimiters are intentionally replaced rather than adding a new Unicode control glyph. The ± marker is forbidden.
+
+## 3. Numbered nodes and hierarchy
+A node begins with ¶ and a path of at least two non-negative decimal integers separated by dots, followed by optional whitespace and text. Example: ¶3.1.2 verdict := PASS.
+
+The final path component is the sibling ordinal. Siblings share the exact preceding path prefix, MUST be unique, and MUST be dense. A parent need not be materialized. Thus ¶1.0 and ¶1.1 are siblings; ¶1.0 and ¶2.0 are not.
+
+Connector lines use zero or more four-column guide indentation units followed by ├── or └── and a numbered node. Connector depth MUST equal path depth below its section root (number of path components minus two); otherwise TREE_MISMATCH. Connectors are presentation metadata.
+
+## 4. Presentation and continuations
+Blank lines and guide-only lines containing spaces/TAB and │ or ─ are ignored. Spacing around := is presentation-only. A non-node line may continue the preceding node only when more deeply indented and the preceding text is lexically open (quoted string, open delimiter, or dangling continuation operator). Otherwise it is UNNUMBERED_CLAUSE; open syntax at EOF is CONTINUATION_ERROR.
+
+Continuation text is preserved with one LF between physical lines. Whitespace inside quoted strings is not collapsed. Full expression grammar is deferred.
+
+## 5. Trailer
+Trailer nodes are ¶0.0 through ¶0.4. Hash and signature values are omitted from canonical identity to avoid self-reference; public key and key fingerprint remain bound.
+
+- SHA-256 digest: sha256: plus exactly 64 hex digits.
+- Ed25519 signature: ed25519: plus exactly 128 hex digits (64 bytes).
+- Ed25519 public key: ed25519: plus exactly 64 hex digits (32 bytes).
+- key: SHA-256 fingerprint of decoded public-key bytes, formatted sha256: plus 64 hex digits.
+
+Encoding shape is not cryptographic verification. Zero-filled signature fixtures test shape only and MUST NOT be described as verified.
+
+## 6. Canonical representation
+Canonical UTF-8 JSON has lexicographically serialized object keys, no insignificant whitespace, direct UTF-8 characters, RFC 8259 string escaping, and nodes sorted by integer path tuple. Each node has path (integer array) and text. Connector glyphs, blank lines, guide lines, and spacing around the first := are excluded. Trailer hash and sig nodes are omitted; pub and key remain. SHA-256 is computed over canonical bytes. This draft defines a single root digest, not a Merkle tree.
+
+## 7. Verdict boundary
+Parser diagnostics precede semantic evaluation. Missing, non-finite, or out-of-bounds evidence is intended to yield ABSTAIN at a separate preflight/evaluation layer. Valid admitted evidence uses first-match rule order; ordinary rule failure yields FAIL. Parser itself never emits PASS/FAIL/ABSTAIN. Division MUST be guarded or lazy; derived expressions MUST NOT be eagerly evaluated before preconditions.
+
+## 8. Error catalogue
+BAD_GLYPH, GAP, TREE_MISMATCH, CONTINUATION_ERROR, UNNUMBERED_CLAUSE, DUPLICATE_PATH, MALFORMED_PATH, TRAILER_FORMAT, TRAILER_KEY_FINGERPRINT, DELIMITER_ERROR.
+
+## 9. Conformance and maturity
+See SPEC-001-conformance-catalogue.md. The Python parser is a reference implementation, not a security boundary. Expression parsing, semantic type checking, cryptographic verification, Merkle proofs, and Lean proofs are not implemented by this draft.
