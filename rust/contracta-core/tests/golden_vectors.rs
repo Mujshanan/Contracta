@@ -415,6 +415,15 @@ fn rust_v2_consumes_shared_seeded_boundary_corpus_with_exact_categories() {
         .iter().map(|v| v.as_u64().unwrap()).collect();
     assert_eq!(fixture_documents, generated_documents);
     assert_eq!(fixture_signatures, generated_signatures);
+    let generated_bad_chars: Vec<String> = (0..8)
+        .map(|_| {
+            let alphabet = b"ghijklmnopqrstuvwxyz";
+            (alphabet[(next_u32() % 20) as usize] as char).to_string()
+        })
+        .collect();
+    let fixture_bad_chars: Vec<String> = vectors["manifest_digest_bad_chars"].as_array().unwrap()
+        .iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    assert_eq!(fixture_bad_chars, generated_bad_chars);
 
     for length in vectors["document_lengths"].as_array().unwrap() {
         let size = length.as_u64().unwrap() as usize;
@@ -443,5 +452,18 @@ fn rust_v2_consumes_shared_seeded_boundary_corpus_with_exact_categories() {
             mutated.as_bytes(), &manifest, pin, None
         ).expect_err("wrong signature encoding length must be rejected");
         assert_eq!(error.code, expected_code.as_str().unwrap(), "signature hex length {size}");
+    }
+
+    for bad_char in vectors["manifest_digest_bad_chars"].as_array().unwrap() {
+        let bad_char = bad_char.as_str().unwrap();
+        let mut candidate_manifest = manifest.clone();
+        let marker = b"sha256:";
+        let digest_start = candidate_manifest.windows(marker.len())
+            .position(|window| window == marker).unwrap() + marker.len();
+        candidate_manifest[digest_start] = bad_char.as_bytes()[0];
+        let error = contracta_core::v2::verify_signed_contract(
+            source.as_bytes(), &candidate_manifest, pin, None
+        ).expect_err("malformed digest encoding must be rejected");
+        assert_eq!(error.code, "STATIC_VALIDATION", "digest character {bad_char}");
     }
 }
