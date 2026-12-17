@@ -90,6 +90,11 @@ pub fn verify_execution_provenance_with_sources(
  let base=verify_execution_provenance(raw_log,authorization_raw,checkpoint_raw,trusted_authorizer,trusted_checkpoint,allowed_evaluators)?;
  let policies=source_policies.as_array().ok_or_else(||ExecutionLogError{code:"SOURCE_POLICY",message:"source policies must be an array".into()})?;
  if policies.is_empty(){return reject("SOURCE_POLICY","at least one trusted source policy is required");}
+ let mut policy_ids=BTreeSet::new();
+ for policy in policies {
+  let sid=policy["source_id"].as_str().filter(|s|!s.is_empty()).ok_or_else(||ExecutionLogError{code:"SOURCE_POLICY",message:"each source policy must have a nonempty source_id".into()})?;
+  if !policy_ids.insert(sid.to_string()){return reject("SOURCE_POLICY","duplicate source_id in external trust policy");}
+ }
  let mut verified=Vec::new();let mut nonces:BTreeSet<String>=consumed_nonces.iter().cloned().collect();let mut ids=BTreeSet::new();
  for raw in source_attestations{
   let (_v,o)=parse_attestation(raw)?;let sid=get(&o,"source_id")?;
