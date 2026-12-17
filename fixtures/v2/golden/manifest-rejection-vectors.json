@@ -40,7 +40,7 @@
       "id": "key_like_text_inside_string",
       "operation": "replace",
       "from": "\"generator\":\"fixture_generator\"",
-      "to": "\"generator\":\"fixture_\\\\\"generator\\\\\":_generator\"",
+      "to": "\"generator\":\"fixture_\\\"generator\\\":_generator\"",
       "expected_code": "DIGEST_MISMATCH"
     }
   ]
