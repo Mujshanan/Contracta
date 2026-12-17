@@ -260,3 +260,71 @@ def test_signature_is_bound_to_public_key_identity():
     parsed_changed = parse_contract(changed)
     assert parsed_changed.ok
     assert not verify_trailer_signature(parsed_changed)
+
+
+from contracta.spec001_trust import (
+    TrustPolicy,
+    TrustedKey,
+    TrustVerdict,
+    evaluate_signer_trust,
+)
+
+
+def _policy_for_signed_document(source: str, *, scopes=("contract.verify",), revoked=False):
+    parsed = parse_contract(source)
+    assert parsed.ok
+    pub_node = next(node for node in parsed.nodes if node.path == (0, 3))
+    pub_hex = pub_node.text.split("ed25519:", 1)[1]
+    fingerprint = hashlib.sha256(bytes.fromhex(pub_hex)).hexdigest()
+    return TrustPolicy(
+        version="SPEC-001-TRUST/1",
+        policy_id="test-policy",
+        keys=(TrustedKey(fingerprint, pub_hex, tuple(scopes), revoked),),
+    )
+
+
+def test_trust_policy_authorizes_matching_signature_and_scope():
+    source = signed_document()
+    parsed = parse_contract(source)
+    policy = _policy_for_signed_document(source)
+    assert evaluate_signer_trust(parsed, policy, "contract.verify") is TrustVerdict.TRUSTED
+
+
+def test_trust_policy_rejects_revoked_key():
+    source = signed_document()
+    policy = _policy_for_signed_document(source, revoked=True)
+    assert evaluate_signer_trust(parse_contract(source), policy, "contract.verify") is TrustVerdict.REJECTED
+
+
+def test_trust_policy_rejects_unauthorized_scope():
+    source = signed_document()
+    policy = _policy_for_signed_document(source, scopes=("report.sign",))
+    assert evaluate_signer_trust(parse_contract(source), policy, "contract.verify") is TrustVerdict.REJECTED
+
+
+def test_trust_policy_abstains_for_unknown_key_or_malformed_policy():
+    source = signed_document()
+    parsed = parse_contract(source)
+    unknown = TrustPolicy("SPEC-001-TRUST/1", "empty", ())
+    malformed = TrustPolicy("SPEC-001-TRUST/0", "bad", ())
+    assert evaluate_signer_trust(parsed, unknown, "contract.verify") is TrustVerdict.ABSTAIN
+    assert evaluate_signer_trust(parsed, malformed, "contract.verify") is TrustVerdict.ABSTAIN
+
+
+def test_trust_policy_rejects_invalid_signature_even_for_authorized_key():
+    source = signed_document()
+    tampered = re.sub(
+        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        lambda match: match.group(1) + "00" * 64,
+        source,
+        count=1,
+    )
+    policy = _policy_for_signed_document(source)
+    assert evaluate_signer_trust(parse_contract(tampered), policy, "contract.verify") is TrustVerdict.REJECTED
+
+
+def test_trust_policy_rejects_duplicate_fingerprints():
+    source = signed_document()
+    policy = _policy_for_signed_document(source)
+    duplicate = TrustPolicy(policy.version, policy.policy_id, policy.keys * 2)
+    assert evaluate_signer_trust(parse_contract(source), duplicate, "contract.verify") is TrustVerdict.ABSTAIN
