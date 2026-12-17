@@ -3,7 +3,11 @@ from __future__ import annotations
 import hashlib
 import re
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from contracta.spec001 import _canonical, parse_contract
+from contracta.spec001_crypto import verify_trailer_signature
 
 BASE = """CONTRACT edge_reserve_guard
 ¶1.0 identity
@@ -26,6 +30,40 @@ def with_valid_trailer_hash(source: str) -> str:
         source,
         count=1,
     )
+
+
+def signed_document() -> str:
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    fingerprint = hashlib.sha256(public_key).hexdigest()
+    trailer = (
+        "¶0.0 trailer\\n"
+        + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\\n"
+        + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\\n"
+        + "├── ¶0.3 pub := ed25519:" + public_key.hex() + "\\n"
+        + "└── ¶0.4 key := sha256:" + fingerprint + "\\n"
+    )
+    source = BASE.replace("END CONTRACT", trailer + "END CONTRACT")
+    parsed = parse_contract(source)
+    assert parsed.nodes and parsed.contract_id
+    canonical = _canonical(parsed.nodes, parsed.contract_id)
+    digest = hashlib.sha256(canonical).hexdigest()
+    signature = private_key.sign(canonical).hex()
+    source = re.sub(
+        r"(¶0\\.1 hash := sha256:)[0-9a-fA-F]{64}",
+        lambda match: match.group(1) + digest,
+        source,
+        count=1,
+    )
+    source = re.sub(
+        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        lambda match: match.group(1) + signature,
+        source,
+        count=1,
+    )
+    return source
 
 
 def codes(source: str) -> set[str]:
@@ -165,3 +203,32 @@ def test_delimiter_and_unterminated_input_errors():
     assert "DELIMITER_ERROR" in codes(BASE.replace("END CONTRACT", "END CONTRACT\nextra"))
     unterminated = BASE.replace("END CONTRACT", "").replace("¶2.2 reserve_wh : [0, 100000]", "¶2.2 reserve_wh := value +")
     assert "CONTINUATION_ERROR" in codes(unterminated)
+
+
+
+def test_independently_generated_ed25519_signature_verifies():
+    result = parse_contract(signed_document())
+    assert result.ok
+    assert verify_trailer_signature(result)
+
+
+def test_cryptographically_invalid_signature_is_rejected():
+    source = signed_document()
+    tampered = re.sub(
+        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        lambda match: match.group(1) + "00" * 64,
+        source,
+        count=1,
+    )
+    result = parse_contract(tampered)
+    assert result.ok  # signature bytes are excluded from canonical identity
+    assert not verify_trailer_signature(result)
+
+
+def test_signature_verifier_rejects_invalid_parse_result():
+    source = signed_document().replace(
+        "reserve_wh : [0, 100000]", "reserve_wh : [0, 90000]"
+    )
+    result = parse_contract(source)
+    assert not result.ok
+    assert not verify_trailer_signature(result)
