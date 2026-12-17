@@ -24,7 +24,7 @@ fn log(run:&str,d:&str,evidence:&str,refs:Vec<Value>)->Vec<u8>{
 #[test]fn rust_consumes_shared_verified_bundle_binding_vectors(){
  let c=contract();let e=bundle();let f=verdict_fixture();
  for v in f["verified_bundle_negative_vectors"].as_array().unwrap(){
-  let mut run=e.run_id().to_string();let digest=e.evidence_digest().to_string();let mut refs=e.source_attestation_digests().to_vec();
+  let mut run=e.run_id().to_string();let mut digest=e.evidence_digest().to_string();let mut refs=e.source_attestation_digests().to_vec();
   match v["operation"].as_str().unwrap(){"run_mismatch"=>run="other_run".into(),"digest_mismatch"=>digest=format!("sha256:{}","2".repeat(64)),"attestation_set_mismatch"=>refs.clear(),"contract_mismatch"=>{},op=>panic!("unknown operation {op}")}
   let err=recalculate_execution_log(&log(&run,&c.digest,&digest,refs),&c,&e,1797508800,"contracta.v2.evaluator.v1").unwrap_err();
   assert_eq!(err.code,v["expected_code"].as_str().unwrap(),"{}",v["id"]);
