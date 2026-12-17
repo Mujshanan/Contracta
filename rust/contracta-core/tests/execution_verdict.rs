@@ -1,5 +1,6 @@
 use contracta_core::v2::verify_signed_contract;
-use contracta_core::execution_log::{ExecutionLogError, DOMAIN, GENESIS};
+use contracta_core::execution_log::{ExecutionLogError, GENESIS};
+const DOMAIN: &[u8] = b"contracta.v2.execution-record.v1:";
 use contracta_core::execution_verdict::recalculate_execution_log;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
