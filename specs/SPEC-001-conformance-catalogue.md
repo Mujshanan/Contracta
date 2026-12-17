@@ -77,3 +77,6 @@ The trust-policy reference layer assumes authenticated external policy provision
 | POLICY-010 | unsigned/in-memory policy passed to authenticated authorization gate | ABSTAIN | signer authorization |
 
 The policy authentication reference implementation verifies signatures and compares a caller-supplied sequence high-water mark. It does not persist that mark. Production integration MUST atomically persist the accepted sequence in rollback-resistant storage before using the authenticated policy; merely returning TRUSTED from the pure verifier is not a durable anti-rollback guarantee.
+
+| TRUST-011 | caller-constructed PolicyVerification supplied instead of signed envelope bytes | ABSTAIN | authenticated trust boundary |
+| TRUST-012 | sequence persistence callback missing, false, or raises | ABSTAIN; do not authorize | authenticated trust boundary |
