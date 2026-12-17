@@ -64,16 +64,16 @@ def signed_contract():
     )
 
 
-def policy(sequence=1):
+def policy(sequence=1, policy_id="production"):
     return TrustPolicy(
         "SPEC-001-TRUST/1",
-        "production",
+        policy_id,
         (TrustedKey(SIGNER_FINGERPRINT, SIGNER_PUBLIC, ("contract.verify",), False),),
     )
 
 
-def envelope(sequence=1):
-    p = policy(sequence)
+def envelope(sequence=1, policy_id="production"):
+    p = policy(sequence, policy_id)
     canonical = canonical_policy_bytes(p, sequence)
     return json.dumps({
         "policy": json.loads(canonical),
@@ -291,3 +291,9 @@ def test_authenticated_authorization_rejects_stale_database_sequence(tmp_path):
     assert verdict is TrustVerdict.ABSTAIN
     assert verification.verdict is PolicyVerdict.ABSTAIN
     assert store.read_state("production")[1] == 1
+
+
+
+def test_expected_policy_id_is_pinned_out_of_band():
+    legacy_named_policy = envelope(1, policy_id="legacy-production")
+    assert verify(legacy_named_policy).verdict is PolicyVerdict.ABSTAIN
