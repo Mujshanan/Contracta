@@ -249,6 +249,36 @@ fn peer_uid(stream: &std::os::unix::net::UnixStream) -> Result<u32, String> {
 }
 
 #[cfg(target_os = "linux")]
+fn authorize_peer(
+    stream: &std::os::unix::net::UnixStream,
+    allowed_uids: &[u32],
+) -> Result<u32, (String, String)> {
+    let uid = peer_uid(stream).map_err(|e| ("IPC_PEER_IDENTITY".into(), e))?;
+    if !allowed_uids.contains(&uid) {
+        return Err(("IPC_PEER_DENIED".into(), "peer UID is not authorized".into()));
+    }
+    Ok(uid)
+}
+
+#[cfg(target_os = "linux")]
+fn handle_authorized_stream(
+    mut stream: std::os::unix::net::UnixStream,
+    config: TrustConfig,
+) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
+    let mut input = Vec::new();
+    let read_result = (&mut stream).take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input);
+    let output = match read_result {
+        Ok(_) => response(&input, &config, true),
+        Err(e) => json!({"ok":false,"code":"REQUEST_IO","message":e.to_string()}),
+    };
+    let _ = serde_json::to_writer(&mut stream, &output);
+    let _ = stream.write_all(b"\n");
+    let _ = stream.flush();
+}
+
+#[cfg(target_os = "linux")]
 fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, String)> {
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
@@ -273,20 +303,14 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
             Ok(s) => s,
             Err(_) => continue,
         };
-        let uid = match peer_uid(&stream) {
-            Ok(uid) if config.allowed_client_uids.contains(&uid) => uid,
-            Ok(_) => {
-                let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_DENIED","message":"peer UID is not authorized"}));
-                let _ = stream.write_all(b"\n");
-                continue;
-            }
-            Err(e) => {
-                let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_IDENTITY","message":e}));
+        let _peer_uid = match authorize_peer(&stream, &config.allowed_client_uids) {
+            Ok(uid) => uid,
+            Err((code, message)) => {
+                let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":code,"message":message}));
                 let _ = stream.write_all(b"\n");
                 continue;
             }
         };
-        let _peer_uid = uid;
         let previous = active.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
         if previous >= 16 {
             active.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
@@ -304,18 +328,8 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
                 }
             }
             let _guard = ActiveGuard(active_for_thread);
-            let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-            let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
-            let mut input = Vec::new();
-            let read_result = (&mut stream).take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input);
-            let output = match read_result {
-                Ok(_) => response(&input, &config, true),
-                Err(e) => json!({"ok":false,"code":"REQUEST_IO","message":e.to_string()}),
-            };
-            let _ = serde_json::to_writer(&mut stream, &output);
-            let _ = stream.write_all(b"\n");
-            let _ = stream.flush();
-        });
+            handle_authorized_stream(stream, config);
+        });;
     }
     Ok(())
 }
