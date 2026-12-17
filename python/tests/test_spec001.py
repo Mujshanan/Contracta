@@ -26,6 +26,11 @@ def test_valid_document():
     assert len(result.digest_sha256) == 64
 
 
+def test_contract_identifier_is_bound_into_digest():
+    changed = BASE.replace("edge_reserve_guard", "different_contract")
+    assert parse_contract(BASE).digest_sha256 != parse_contract(changed).digest_sha256
+
+
 def test_bad_glyph_reports_utf8_byte_offset():
     source = BASE.replace("identity", "éidentity")
     result = parse_contract(source)
