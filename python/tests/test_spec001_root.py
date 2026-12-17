@@ -120,7 +120,7 @@ def test_recovery_works_without_old_root_signature_but_requires_pinned_authority
     assert result.verdict is RootTransitionVerdict.VERIFIED
     assert result.mode == "RECOVER"
     assert store.read_state("production")[0] == fingerprint(ROOT_B)
-    assert store.read_root_history("production")[0][4] == "RECOVER"
+    assert store.read_root_history("production")[0][5] == "RECOVER"
 
 
 def test_recovery_without_independent_pinned_authority_abstains(tmp_path):
