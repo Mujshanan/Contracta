@@ -126,7 +126,10 @@ def generate_adversarial_payload(
     if mode == "array_length":
         target = rng.choice(list(arrays))
         spec = arrays[target]
-        payload[target]["values"] = [str(spec["element_min"])] * (spec["max_count"] + 1)
+        if rng.random() < 0.5 and spec["min_count"] > 0:
+            payload[target]["values"] = []
+        else:
+            payload[target]["values"] = [str(spec["element_min"])] * (spec["max_count"] + 1)
         return payload
 
     if mode == "key_mutation":
