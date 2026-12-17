@@ -93,8 +93,10 @@ class DynamoDBMonotonicAnchor:
     @staticmethod
     def _decode_item(item: dict[str, Any], policy_id: str) -> AnchorSnapshot:
         try:
-            if type(item) is not dict:
-                raise ValueError("item is not a map")
+            if type(item) is not dict or set(item) != {
+                "policy_id", "generation", "state_json", "state_digest_sha256"
+            }:
+                raise ValueError("item schema mismatch")
             key = item["policy_id"]["S"]
             generation_text = item["generation"]["N"]
             state_text = item["state_json"]["S"]
