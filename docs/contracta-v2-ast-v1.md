@@ -72,7 +72,7 @@ The example digest placeholder is explanatory and is not a valid fixture value.
 - Ordinary rules use only `PASS` or `FAIL` and one comparison against a declared evidence field.
 - `max_steps` is an integer in [1, 2^63-1].
 - Requirement IDs are unique.
-- Notes are deliberately absent from the semantic AST.
+- Notes are prohibited in signed Text Grammar v1; review annotations belong in a separately hashed manifest artifact.
 - All object members are required unless explicitly stated otherwise; unknown members reject.
 
 ## 3. Canonical JSON
