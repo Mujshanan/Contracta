@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -21,10 +22,45 @@ ROOT = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
 ROOT_PUBLIC = ROOT.public_key().public_bytes(
     serialization.Encoding.Raw, serialization.PublicFormat.Raw
 ).hex()
-SIGNER_PUBLIC = Ed25519PrivateKey.from_private_bytes(bytes(reversed(range(32)))).public_key().public_bytes(
+SIGNER_PRIVATE = Ed25519PrivateKey.from_private_bytes(bytes(reversed(range(32))))
+SIGNER_PUBLIC = SIGNER_PRIVATE.public_key().public_bytes(
     serialization.Encoding.Raw, serialization.PublicFormat.Raw
 ).hex()
 SIGNER_FINGERPRINT = hashlib.sha256(bytes.fromhex(SIGNER_PUBLIC)).hexdigest()
+
+
+BASE_CONTRACT = """CONTRACT edge_reserve_guard
+¶1.0 identity
+├── ¶1.1 name := "edge_reserve_guard"
+└── ¶1.2 class := "grid-reserve-edge"
+¶2.0 evidence
+├── ¶2.1 charge_wh : [0, 100000]
+└── ¶2.2 reserve_wh : [0, 100000]
+END CONTRACT
+"""
+
+
+def signed_contract():
+    trailer = (
+        "¶0.0 trailer\\n"
+        + "├── ¶0.1 hash := sha256:" + "00" * 32 + "\\n"
+        + "├── ¶0.2 sig := ed25519:" + "00" * 64 + "\\n"
+        + "├── ¶0.3 pub := ed25519:" + SIGNER_PUBLIC.hex() + "\\n"
+        + "└── ¶0.4 key := sha256:" + SIGNER_FINGERPRINT + "\\n"
+    )
+    source = BASE_CONTRACT.replace("END CONTRACT", trailer + "END CONTRACT")
+    parsed = parse_contract(source)
+    canonical = _canonical(parsed.nodes, parsed.contract_id)
+    digest = hashlib.sha256(canonical).hexdigest()
+    signature = SIGNER_PRIVATE.sign(canonical).hex()
+    source = re.sub(
+        r"(¶0\\.1 hash := sha256:)[0-9a-fA-F]{64}",
+        lambda m: m.group(1) + digest, source, count=1,
+    )
+    return re.sub(
+        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        lambda m: m.group(1) + signature, source, count=1,
+    )
 
 
 def policy(sequence=1):
@@ -119,12 +155,70 @@ def test_canonical_policy_sorts_key_entries_and_rejects_boolean_sequence():
         raise AssertionError("boolean sequence must be rejected")
 
 
-def test_unauthenticated_policy_cannot_authorize_a_contract_signer():
-    verdict = evaluate_authenticated_signer_trust(
+def test_authenticated_policy_authorizes_only_after_atomic_persistence():
+    parsed = parse_contract(signed_contract())
+    calls = []
+
+    def persist(previous, accepted):
+        calls.append((previous, accepted))
+        return True
+
+    verdict, verification = evaluate_authenticated_signer_trust(
+        parsed,
+        envelope(),
+        pinned_root_public_key_hex=ROOT_PUBLIC,
+        highest_accepted_sequence=None,
+        required_scope="contract.verify",
+        persist_sequence=persist,
+    )
+    assert verdict is TrustVerdict.TRUSTED
+    assert verification.verdict is PolicyVerdict.TRUSTED
+    assert calls == [(None, 1)]
+
+
+def test_missing_or_failed_persistence_abstains():
+    parsed = parse_contract(signed_contract())
+    for callback in (None, lambda previous, accepted: False):
+        verdict, verification = evaluate_authenticated_signer_trust(
+            parsed,
+            envelope(),
+            pinned_root_public_key_hex=ROOT_PUBLIC,
+            highest_accepted_sequence=None,
+            required_scope="contract.verify",
+            persist_sequence=callback,
+        )
+        assert verdict is TrustVerdict.ABSTAIN
+        assert verification.verdict is PolicyVerdict.ABSTAIN
+
+
+def test_persistence_exception_abstains():
+    parsed = parse_contract(signed_contract())
+
+    def fail(previous, accepted):
+        raise OSError("durable store unavailable")
+
+    verdict, verification = evaluate_authenticated_signer_trust(
+        parsed,
+        envelope(),
+        pinned_root_public_key_hex=ROOT_PUBLIC,
+        highest_accepted_sequence=None,
+        required_scope="contract.verify",
+        persist_sequence=fail,
+    )
+    assert verdict is TrustVerdict.ABSTAIN
+    assert verification.verdict is PolicyVerdict.ABSTAIN
+
+
+def test_invalid_parse_abstains_before_policy_persistence():
+    calls = []
+    verdict, verification = evaluate_authenticated_signer_trust(
         None,
         envelope(),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
         required_scope="contract.verify",
+        persist_sequence=lambda previous, accepted: calls.append(accepted) or True,
     )
     assert verdict is TrustVerdict.ABSTAIN
+    assert verification.verdict is PolicyVerdict.ABSTAIN
+    assert calls == []
