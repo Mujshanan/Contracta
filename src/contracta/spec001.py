@@ -95,7 +95,7 @@ def _normalize_assignment(text: str) -> str:
     return text
 
 
-def _canonical(nodes: Iterable[Node]) -> bytes:
+def _canonical(nodes: Iterable[Node], contract_id: str) -> bytes:
     out = []
     for node in sorted(nodes, key=lambda item: item.path):
         if node.path in {(0, 1), (0, 2)}:
@@ -104,7 +104,7 @@ def _canonical(nodes: Iterable[Node]) -> bytes:
             "path": list(node.path),
             "text": _normalize_assignment(node.text.strip()),
         })
-    payload = {"spec": "SPEC-001/0.1", "nodes": out}
+    payload = {"spec": "SPEC-001/0.1", "contract_id": contract_id, "nodes": out}
     return json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
@@ -387,6 +387,6 @@ def parse_contract(source: str) -> ParseResult:
     if diagnostics:
         return ParseResult(contract_id, tuple(nodes), tuple(diagnostics), None, None)
 
-    canonical = _canonical(nodes)
+    canonical = _canonical(nodes, contract_id or "")
     digest = hashlib.sha256(canonical).hexdigest()
     return ParseResult(contract_id, tuple(nodes), (), canonical, digest)
