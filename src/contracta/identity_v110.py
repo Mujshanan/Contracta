@@ -32,7 +32,7 @@ def _quote(value: str) -> bytes:
             raise ContractaError("SURROGATE_CODE_POINT_FORBIDDEN")
         if ch == '"':
             out.extend(b'\\"')
-        elif ch == "\\\":
+        elif ch == "\\":
             out.extend(b"\\\\")
         elif cp <= 0x1F:
             out.extend(f"\\u00{cp:02x}".encode("ascii"))
