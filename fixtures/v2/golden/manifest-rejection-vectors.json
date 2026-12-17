@@ -42,6 +42,13 @@
       "from": "\"generator\":\"fixture_generator\"",
       "to": "\"generator\":\"fixture_generator\",\"unexpected\":\"\\\"generator\\\":x\"",
       "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "nested_duplicate_manifest_key",
+      "operation": "replace",
+      "from": "\"generator\":\"fixture_generator\"",
+      "to": "\"generator\":\"fixture_generator\",\"unexpected\":{\"x\":\"1\",\"x\":\"2\"}",
+      "expected_code": "GRAMMAR_DUPLICATE"
     }
   ]
 }
