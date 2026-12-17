@@ -103,7 +103,7 @@ class ContractaV2ParserTests(unittest.TestCase):
                 with self.assertRaises(ContractaV2Error):
                     parse_contract_body(bad)
 
-    def test_note_is_excluded_from_semantic_ast(self):
+    def test_note_is_rejected_until_signed_metadata_binding_is_defined(self):
         body = body_of(self.source)
         with_note = body.replace(b"-- end guarantees --",
                                   b"2 note: reviewed by independent engineer\n-- end guarantees --")
