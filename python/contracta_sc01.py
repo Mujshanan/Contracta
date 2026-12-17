@@ -37,7 +37,7 @@ _SECTION_HEADERS = (
     "¶5.0 guarantees:",
 )
 _CLAUSE_RE = re.compile(r"^¶([1-5])\.(\d+|#) (├──|└──) (.+)$")
-_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 _SIGNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _RANGE_RE = re.compile(r"^([\[(])([0-9]+), ([0-9]+)([\])])$")
 _CMP_RULE_RE = re.compile(
@@ -102,6 +102,8 @@ def _read_section(lines: list[str], cursor: int, section: int,
         line = lines[cursor]
         match = _CLAUSE_RE.fullmatch(line)
         if not match:
+            if line == "§ END CONTRACT":
+                break
             if line.startswith("¶") and re.match(r"^¶[1-5]\.0 ", line):
                 break
             _fail(f"invalid clause syntax at line {cursor + 1}")
