@@ -106,6 +106,48 @@
       "from": "upper: 1000000",
       "to": "upper: -1",
       "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "duplicate_rule_identifier",
+      "operation": "replace",
+      "from": "2 clause: default verdict: ABSTAIN when: default",
+      "to": "2 clause: pass_small verdict: PASS when: curr_norm <= 100",
+      "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "noncanonical_rule_integer",
+      "operation": "replace",
+      "from": "curr_norm <= 100",
+      "to": "curr_norm <= 01",
+      "expected_code": "GRAMMAR_RULE"
+    },
+    {
+      "id": "malformed_evidence_integer",
+      "operation": "replace",
+      "from": "upper: 1000000",
+      "to": "upper: 01000000",
+      "expected_code": "GRAMMAR"
+    },
+    {
+      "id": "missing_loop_seal",
+      "operation": "replace",
+      "from": "-- end loop --",
+      "to": "-- end loop",
+      "expected_code": "GRAMMAR_SECTION"
+    },
+    {
+      "id": "duplicate_loop_clause",
+      "operation": "replace",
+      "from": "-- end loop --",
+      "to": "2 max_steps: 1\n-- end loop --",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "overlong_guarantee_note",
+      "operation": "replace",
+      "from": "1 requirement: deterministic_evaluator mandatory: true",
+      "to": "1 note: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "expected_code": "STATIC_VALIDATION"
     }
   ]
 }
