@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schema/v1/verdict.schema.json",
+  "title": "Contracta Core Verdict v1",
+  "type": "string",
+  "enum": ["PASS", "FAIL", "ABSTAIN", "OUT_OF_ENVELOPE", "INVALID_EVIDENCE"]
+}
