@@ -76,7 +76,7 @@ The overall project percentage MUST NOT average these phases in a way that hides
 
 | Gate | Required evidence | Current state |
 |---|---|---|
-| CT-01 | Independent Python/Lean 4 execution over byte-identical canonical AST and evidence; compare verdict, normalized cause, admission/bounds status and matched rule | PYTHON SEEDED ROBUSTNESS SUITE PRESENT; LEAN EXECUTABLE AND DIFFERENTIAL HARNESS NOT IMPLEMENTED; NOT RUN |
-| CT-02 | Semantic mutation changes H_ast; old signature, verdict and proof-artifact identity are rejected against the new digest | PYTHON TEST PRIMITIVES ADDED FOR SIGNATURE + VERDICT/PROOF-MANIFEST DIGEST REJECTION; THEOREM EXPORTER AND LEAN PROOF-ARTIFACT VERIFIER OPEN |
+| CT-01 | Independent Python/Lean 4 execution over byte-identical canonical AST and evidence; compare verdict, normalized cause, admission/bounds status and matched rule | PYTHON SEEDED ROBUSTNESS SUITE: 1,200 CASES; 50-TEST CI PASS; LEAN EXECUTABLE AND DIFFERENTIAL HARNESS NOT IMPLEMENTED; NOT RUN |
+| CT-02 | Semantic mutation changes H_ast; old signature, verdict and proof-artifact identity are rejected against the new digest | PYTHON TESTS PASS FOR ED25519 SIGNATURE INVALIDATION + STALE VERDICT/PROOF-MANIFEST DIGEST REJECTION; THEOREM EXPORTER AND LEAN PROOF-ARTIFACT VERIFIER OPEN |
 
 CT-01 zero-mismatch claims MUST exclude skipped, unexecuted, timed-out or malformed oracle cases. CT-02 proof invalidation means stale artifact rejection by identity binding; it MUST NOT assume every old Lean proof term becomes syntactically untypeable.
