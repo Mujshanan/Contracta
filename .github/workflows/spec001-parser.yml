@@ -19,9 +19,13 @@ on:
       - "python/tests/test_spec001.py"
       - "specs/**"
       - ".github/workflows/spec001-parser.yml"
+permissions:
+  contents: read
+
 jobs:
   python:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
