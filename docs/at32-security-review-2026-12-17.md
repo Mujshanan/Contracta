@@ -30,7 +30,7 @@ The verifier correctly compares embedded signer keys against the supplied author
 
 No cryptographic bypass was observed in the inspected pin-comparison paths. The unresolved issue is trust-root provisioning, persistence, authorization, rotation, revocation, and auditability.
 
-**Disposition:** Require an independently administered trust store or pinned deployment configuration. Pin updates must be authenticated, versioned, reviewed, and auditable. Never accept a trust pin supplied alongside the object it is intended to authenticate. Add explicit negative tests at the integration boundary for substituted authorizer, checkpoint, source, and contract pins.
+**Mitigation implemented:** The Rust worker request schema contains no trust pins or policies. It loads them from a separate bounded, regular, non-symlink, canonical JSON config file; duplicate map keys are rejected by canonical round-trip. The supervisor must hardcode the config path. This does not itself authenticate deployment-time config updates: an independently administered, permission-protected, audited trust-store lifecycle is still required.
 
 ### F-AT32-03 — Nonce replay prevention is not durable or atomic
 
@@ -40,7 +40,7 @@ Source verification checks the externally configured `expected_nonce` and reject
 
 The run/contract binding prevents simple cross-run substitution, but does not provide one-time-use semantics. A static expected nonce is not a substitute for durable consumption.
 
-**Remediation implemented:** Rust now provides a SQLite ledger with a unique `(source_id, nonce_hash)` key, `BEGIN IMMEDIATE` atomic batch insertion, WAL, `synchronous=FULL`, persistence across reopen, duplicate rejection, rollback on mixed batches, and concurrent-consumer tests. A new typed verifier entry point commits nonce consumption before issuing its capability. A lost response after commit intentionally consumes the nonce; callers must obtain a fresh challenge. The Python verifier still has caller-supplied replay state only. Production use remains gated on a dedicated service identity, protected local database path/backups, trusted challenge issuance, clock policy, and independent deployment review.
+**Remediation implemented:** Rust now provides a SQLite ledger with a unique `(source_id, nonce_hash)` key, `BEGIN IMMEDIATE` atomic batch insertion, WAL, `synchronous=FULL`, persistence across reopen, duplicate rejection, rollback on mixed batches, and concurrent-consumer tests. A new typed verifier entry point commits nonce consumption before issuing its capability. A lost response after commit intentionally consumes the nonce; callers must obtain a fresh challenge. The Python verifier still has caller-supplied replay state only. The Rust worker uses the persistent ledger. Production use remains gated on a dedicated service identity, protected local database path/backups, trusted challenge issuance, clock policy, and independent deployment review.
 
 ### F-AT32-04 — Cross-language policy ambiguity found and fixed
 
@@ -56,7 +56,7 @@ Python built a dictionary from source policies, silently keeping the **last** po
 
 The inspected implementations use different numeric domains and conversion APIs in places: Python integers are arbitrary precision, while Rust uses bounded `i64`/`u64` accessors. AT-32 already aligns oversized natural-number verdict inputs to `EVAL_EVIDENCE_RANGE`, but this does not prove parity for every timestamp, sequence, bound, or malformed trusted-policy value. For example, source-attestation measurement timestamps are checked as Python nonnegative integers but as Rust signed 64-bit integers. Malformed freshness-policy types may also fail differently.
 
-**Disposition:** Extend shared vectors to cover values at and beyond `i64::MAX` and `u64::MAX`, booleans-as-integers, negative and fractional timestamps, malformed/missing freshness limits, duplicate policy IDs, duplicate attestations, and canonicalization edge cases. Require both implementations to return the same acceptance/rejection result and stable error category.
+**Disposition:** Extend shared vectors to cover values at and beyond `i64::MAX` and `u64::MAX`, booleans-as-integers, negative and fractional timestamps, malformed/missing freshness limits, duplicate attestations, and canonicalization edge cases. Duplicate source-policy IDs are now rejected identically by Python and Rust. Require both implementations to return the same acceptance/rejection result and stable error category.
 
 ## Controls observed working in inspected paths
 
@@ -69,7 +69,7 @@ The inspected implementations use different numeric domains and conversion APIs 
 - Verdict recalculation binds the verified run, contract, evidence digest, and source-attestation digest list to the log, then recomputes first-match verdict and clause from the verified AST.
 - Rust's `VerifiedEvidenceBundle` has private fields outside the crate; this is materially stronger than the Python wrapper, though it is not a substitute for process isolation from untrusted code inside the same crate.
 
-## Review limitations
+## Remediation added after initial review\n\n- Rust SQLite nonce ledger: atomic batch consume, source-scoped unique nonce hashes, durable persistence, rollback and concurrency tests.\n- Typed Rust source verifier: consumes nonce batch before returning a verifier-issued evidence capability.\n- Rust worker: trust configuration is out-of-band; current time is OS-derived; contract/provenance checks and verdict recalculation occur in Rust.\n- Linux IPC: Unix-domain socket, kernel peer-UID allowlist, 16-request concurrency cap, 30-second read/write timeouts, and 8 MiB request limit.\n- Test coverage includes ledger restart persistence, source scoping, atomic rollback, eight-way concurrent consume, hex-input limits, and kernel peer UID retrieval.\n\nThese are implementation mitigations, not deployment sign-off. The Python verifier remains unsafe against hostile same-process code.\n\n## Review limitations
 
 This was a source-level adversarial review of the current branch and visible tests, not an independent third-party penetration test, formal proof, or deployment review. No claim is made about hardware key custody, deployment trust-store integrity, database transaction behavior, operating-system isolation, or real sensor truth. A valid signature authenticates a statement; it does not prove the measurement is physically true.
 
@@ -77,9 +77,9 @@ This was a source-level adversarial review of the current branch and visible tes
 
 AT-32 must remain **experimental / not production-certified** until:
 
-1. The Rust worker is deployed behind a trusted supervisor/IPC boundary under a dedicated OS identity; the current single-request worker binary is not sufficient by itself.
+1. The Linux socket worker is deployed under a dedicated OS identity with protected executable, trust config, socket parent, and SQLite ledger paths; peer UID policy, service-manager sandboxing, and denial-of-service controls are independently reviewed.
 2. Trust pins are provisioned and updated through an authenticated, auditable trust-store mechanism.
-3. The Rust nonce-ledger prototype is deployed behind a dedicated OS identity with protected storage, backup/recovery, trusted challenge issuance, and crash/retry procedures; Python must not be used as the security authority.
+3. The Rust nonce ledger is deployed with protected local storage, WAL/SHM permissions, backup/recovery, trusted challenge issuance, clock rollback policy, and crash/retry procedures; Python must not be used as the security authority.
 4. Shared Python/Rust boundary vectors cover timestamp and policy-type limits in addition to the existing natural-number parity vectors.
 5. The duplicate-policy fix passes CI on the exact reviewed commit.
 6. An independent reviewer examines the final protocol, implementation, deployment configuration, and threat model.
