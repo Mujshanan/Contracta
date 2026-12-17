@@ -242,6 +242,68 @@ pub fn contract_digest(ast: &Value) -> Result<String, V2Error> {
     Ok(domain_digest(CONTRACT_DOMAIN, &canonical_json(ast)?))
 }
 
+
+fn duplicate_top_level_json_key(raw: &[u8]) -> Option<String> {
+    fn ws(raw: &[u8], i: &mut usize) {
+        while *i < raw.len() && matches!(raw[*i], b' ' | b'\\n' | b'\\r' | b'\\t') {
+            *i += 1;
+        }
+    }
+    fn string_end(raw: &[u8], i: usize) -> Option<usize> {
+        if raw.get(i) != Some(&b'"') { return None; }
+        let mut j = i + 1;
+        while j < raw.len() {
+            match raw[j] {
+                b'\\\\' => j += 2,
+                b'"' => return Some(j + 1),
+                _ => j += 1,
+            }
+        }
+        None
+    }
+    let mut i = 0;
+    ws(raw, &mut i);
+    if raw.get(i) != Some(&b'{') { return None; }
+    i += 1;
+    let mut seen = BTreeSet::new();
+    loop {
+        ws(raw, &mut i);
+        if raw.get(i) == Some(&b'}') { return None; }
+        let end = string_end(raw, i)?;
+        let key: String = serde_json::from_slice(&raw[i..end]).ok()?;
+        if !seen.insert(key.clone()) { return Some(key); }
+        i = end;
+        ws(raw, &mut i);
+        if raw.get(i) != Some(&b':') { return None; }
+        i += 1;
+        ws(raw, &mut i);
+
+        let mut depth = 0usize;
+        let mut in_string = false;
+        let mut escaped = false;
+        while i < raw.len() {
+            let byte = raw[i];
+            if in_string {
+                if escaped { escaped = false; }
+                else if byte == b'\\\\' { escaped = true; }
+                else if byte == b'"' { in_string = false; }
+            } else {
+                match byte {
+                    b'"' => in_string = true,
+                    b'{' | b'[' => depth += 1,
+                    b'}' | b']' if depth > 0 => depth -= 1,
+                    b',' if depth == 0 => break,
+                    b'}' if depth == 0 => return None,
+                    _ => {}
+                }
+            }
+            i += 1;
+        }
+        if raw.get(i) == Some(&b',') { i += 1; }
+        else { return None; }
+    }
+}
+
 pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
     if raw.len() > MAX_DOCUMENT_BYTES {
         return err("INPUT_LIMIT", "manifest exceeds document limit");
@@ -249,14 +311,9 @@ pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
     if !raw.is_ascii() {
         return err("LEXICAL_ASCII", "manifest must be ASCII");
     }
-    // Match Python's duplicate-key rejection before serde_json's map can
-    // collapse duplicate object members into a single value.
-    for key in MANIFEST_KEYS {
-        let token = format!("\"{}\":", key);
-        let occurrences = raw.windows(token.len()).filter(|window| *window == token.as_bytes()).count();
-        if occurrences > 1 {
-            return err("GRAMMAR_DUPLICATE", format!("duplicate manifest key {key}"));
-        }
+    // Detect duplicate top-level members without matching key-like text inside strings.
+    if let Some(key) = duplicate_top_level_json_key(raw) {
+        return err("GRAMMAR_DUPLICATE", format!("duplicate manifest key {key}"));
     }
     let value: Value = serde_json::from_slice(raw)
         .map_err(|e| V2Error::new("GRAMMAR", format!("invalid manifest JSON: {e}")))?;
