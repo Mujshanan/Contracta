@@ -7,6 +7,7 @@ restore the database file, its directory, or its backups.
 from __future__ import annotations
 
 from contextlib import closing
+import hashlib
 import os
 import re
 import sqlite3
@@ -296,7 +297,7 @@ class SQLitePolicyStateStore:
             or not self._valid_digest(next_root_fingerprint)
             or type(next_root_public_key_hex) is not str
             or not re.fullmatch(r"[0-9a-fA-F]{64}", next_root_public_key_hex)
-            or __import__("hashlib").sha256(bytes.fromhex(next_root_public_key_hex)).hexdigest() != next_root_fingerprint
+            or hashlib.sha256(bytes.fromhex(next_root_public_key_hex)).hexdigest() != next_root_fingerprint
             or expected_root_fingerprint == next_root_fingerprint
             or not self._valid_digest(transition_digest)
             or mode not in ("ROTATE", "RECOVER")
@@ -374,3 +375,38 @@ class SQLitePolicyStateStore:
         except sqlite3.Error as exc:
             raise PolicyStateError("cannot read policy root history") from exc
         return tuple(tuple(row) for row in rows)
+
+
+    def read_current_root_public_key(self, policy_id: str) -> str | None:
+        """Recover the latest successor key after a committed rotation.
+
+        For epoch zero the original root public key remains an out-of-band pin.
+        """
+        state = self.read_state(policy_id)
+        root_state = self.read_root_state(policy_id)
+        if state is None or root_state is None:
+            return None
+        epoch, _digest = root_state
+        if epoch == 0:
+            return None
+        try:
+            with closing(self._connect()) as connection:
+                self._check_schema(connection)
+                row = connection.execute(
+                    """SELECT next_root_public_key_hex
+                       FROM policy_root_history
+                       WHERE policy_id = ? AND root_epoch = ?""",
+                    (policy_id, epoch),
+                ).fetchone()
+        except sqlite3.Error as exc:
+            raise PolicyStateError("cannot recover current root public key") from exc
+        if row is None:
+            raise PolicyStateError("root history is missing current epoch")
+        public_hex = row[0]
+        if (
+            type(public_hex) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", public_hex)
+            or hashlib.sha256(bytes.fromhex(public_hex)).hexdigest() != state[0]
+        ):
+            raise PolicyStateError("root history key does not match durable root pin")
+        return public_hex
