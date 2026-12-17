@@ -62,6 +62,24 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
  Ok(serde_json::json!({"attestation_digest":digest,"source_id":get(&o,"source_id")?,"run_id":get(&o,"run_id")?,"contract_digest":get(&o,"contract_digest")?,"evidence_id":get(&o,"evidence_id")?,"quantity":get(&o,"quantity")?,"unit":get(&o,"unit")?,"value_decimal":get(&o,"value_decimal")?,"uncertainty_decimal":get(&o,"uncertainty_decimal")?,"measured_at_unix":measured,"calibration_digest":get(&o,"calibration_digest")?,"nonce":nonce}))
 }
 
+/// Verifier-issued evidence capability. Fields are private so callers cannot
+/// construct or mutate trusted claims outside this module.
+#[derive(Debug, Clone)]
+pub struct VerifiedEvidenceBundle {
+    data: Value,
+}
+impl VerifiedEvidenceBundle {
+    pub fn run_id(&self) -> &str { self.data["run_id"].as_str().unwrap_or("") }
+    pub fn contract_digest(&self) -> &str { self.data["contract_digest"].as_str().unwrap_or("") }
+    pub fn evidence_digest(&self) -> &str { self.data["evidence_digest"].as_str().unwrap_or("") }
+    pub fn source_attestation_digests(&self) -> &[Value] {
+        self.data["source_attestation_digests"].as_array().map(Vec::as_slice).unwrap_or(&[])
+    }
+    pub fn source_claims(&self) -> &[Value] {
+        self.data["source_claims"].as_array().map(Vec::as_slice).unwrap_or(&[])
+    }
+}
+
 /// Verify source claims, run authorization, execution records, and checkpoint.
 /// Policies, current time, and consumed nonce state are external verifier inputs.
 pub fn verify_execution_provenance_with_sources(
@@ -99,4 +117,17 @@ pub fn verify_execution_provenance_with_sources(
  result.insert("source_claims".into(),Value::Array(verified));
  result.insert("evidence_digest".into(),Value::String(evidence));
  Ok(Value::Object(result))
+}
+
+
+/// Secure typed entry point for verdict recalculation. The returned capability
+/// can only be constructed by successful source, authorization, log and checkpoint verification.
+pub fn verify_execution_provenance_with_sources_typed(
+ raw_log:&[u8],authorization_raw:&[u8],checkpoint_raw:&[u8],source_attestations:&[Vec<u8>],
+ trusted_authorizer:&str,trusted_checkpoint:&str,allowed_evaluators:&[&str],
+ source_policies:&Value,now_unix:i64,consumed_nonces:&[String],
+)->Result<VerifiedEvidenceBundle,ExecutionLogError>{
+ let data=verify_execution_provenance_with_sources(raw_log,authorization_raw,checkpoint_raw,source_attestations,
+  trusted_authorizer,trusted_checkpoint,allowed_evaluators,source_policies,now_unix,consumed_nonces)?;
+ Ok(VerifiedEvidenceBundle{data})
 }
