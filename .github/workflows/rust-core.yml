@@ -7,6 +7,9 @@ on:
       - "fixtures/v1/**"
       - "python/**"
       - "pyproject.toml"
+      - "README.md"
+      - "docs/contracta-v2-execution-log-v1.md"
+      - "fixtures/v2/golden/**"
       - ".github/workflows/rust-core.yml"
   pull_request:
     paths:
