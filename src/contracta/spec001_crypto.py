@@ -10,7 +10,7 @@ import re
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .spec001 import ParseResult
+from .spec001 import ParseResult, _canonical
 
 
 def verify_trailer_signature(result: ParseResult) -> bool:
@@ -21,6 +21,19 @@ def verify_trailer_signature(result: ParseResult) -> bool:
     the public-key fingerprint and canonical digest.
     """
     if not result.ok or result.canonical_bytes is None:
+        return False
+
+    # ParseResult is a public Python dataclass, not an unforgeable capability.
+    # Recompute identity so callers cannot bypass parser checks by constructing
+    # or modifying a ParseResult instance.
+    if result.contract_id is None:
+        return False
+    canonical = _canonical(result.nodes, result.contract_id)
+    if canonical != result.canonical_bytes:
+        return False
+    import hashlib
+    digest = hashlib.sha256(canonical).hexdigest()
+    if result.digest_sha256 != digest:
         return False
 
     fields: dict[tuple[int, ...], str] = {}
@@ -38,6 +51,12 @@ def verify_trailer_signature(result: ParseResult) -> bool:
     if not re.fullmatch(r"ed25519:[0-9a-fA-F]{128}", signature_value):
         return False
     if not re.fullmatch(r"ed25519:[0-9a-fA-F]{64}", public_key_value):
+        return False
+
+    fingerprint_value = fields.get((0, 4), "")
+    if not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", fingerprint_value):
+        return False
+    if hashlib.sha256(bytes.fromhex(public_key_value.split(":", 1)[1])).hexdigest() != fingerprint_value.split(":", 1)[1].lower():
         return False
 
     signature = bytes.fromhex(signature_value.split(":", 1)[1])
