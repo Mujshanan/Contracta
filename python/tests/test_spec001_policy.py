@@ -9,7 +9,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from contracta.spec001 import _canonical, parse_contract
 from contracta.spec001_trust import TrustPolicy, TrustedKey, TrustVerdict
-from contracta.spec001_policy_store import SQLitePolicyStateStore\nfrom contracta.spec001_policy import (
+from contracta.spec001_policy_store import SQLitePolicyStateStore
+from contracta.spec001_policy import (
     PolicyVerdict,
     PolicyVerification,
     canonical_policy_bytes,
