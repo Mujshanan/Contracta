@@ -61,7 +61,7 @@ The v2 text profile is ASCII-only, including structural markers. Unicode display
 - Encoding: ASCII bytes.
 - Line ending: LF only.
 - Exactly one final LF.
-- Maximum 100 bytes per line.
+- Maximum 384 bytes per line.
 - Maximum total contract size: 65,536 bytes.
 - Maximum 256 clauses total; maximum 64 clauses per section.
 - No BOM, tabs, NUL, control bytes, DEL, non-ASCII bytes, bidi controls, zero-width characters, trailing spaces, or repeated spaces.
