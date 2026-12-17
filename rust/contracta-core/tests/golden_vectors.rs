@@ -339,6 +339,7 @@ fn rust_v2_consumes_shared_manifest_rejection_vectors_with_exact_categories() {
         &fs::read(format!("{root}/manifest-rejection-vectors.json")).unwrap()
     ).unwrap();
     assert_eq!(vectors["profile"], "contracta.v2.manifest-rejection-vectors");
+    assert_eq!(vectors["vectors"].as_array().unwrap().len(), 6);
     let pin = "sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93";
 
     for vector in vectors["vectors"].as_array().unwrap() {
