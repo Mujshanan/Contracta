@@ -136,3 +136,28 @@ pub fn verify_execution_provenance_with_sources_typed(
   trusted_authorizer,trusted_checkpoint,allowed_evaluators,source_policies,now_unix,consumed_nonces)?;
  Ok(VerifiedEvidenceBundle{data})
 }
+
+
+/// Recommended production entry point: verify the full evidence bundle, then atomically
+/// consume every source nonce in the durable ledger before issuing the capability.
+/// A crash after commit but before response fails closed: the same nonce cannot be retried.
+pub fn verify_execution_provenance_with_sources_typed_and_ledger(
+ raw_log:&[u8],authorization_raw:&[u8],checkpoint_raw:&[u8],source_attestations:&[Vec<u8>],
+ trusted_authorizer:&str,trusted_checkpoint:&str,allowed_evaluators:&[&str],
+ source_policies:&Value,now_unix:i64,ledger:&crate::nonce_ledger::NonceLedger,
+)->Result<VerifiedEvidenceBundle,ExecutionLogError>{
+ let data=verify_execution_provenance_with_sources(raw_log,authorization_raw,checkpoint_raw,source_attestations,
+  trusted_authorizer,trusted_checkpoint,allowed_evaluators,source_policies,now_unix,&[])?;
+ let claims=data["source_claims"].as_array().ok_or_else(||ExecutionLogError{code:"SOURCE_SCHEMA",message:"verified source claims missing".into()})?;
+ let mut uses=Vec::with_capacity(claims.len());
+ for claim in claims {
+  let field=|name:&str|claim[name].as_str().map(str::to_owned).ok_or_else(||ExecutionLogError{code:"SOURCE_SCHEMA",message:format!("verified source claim missing {name}")});
+  uses.push(crate::nonce_ledger::NonceUse{
+   source_id:field("source_id")?, nonce:field("nonce")?, run_id:field("run_id")?,
+   contract_digest:field("contract_digest")?, attestation_digest:field("attestation_digest")?,
+   consumed_at_unix:now_unix,
+  });
+ }
+ ledger.consume_batch(&uses).map_err(|e|ExecutionLogError{code:e.code,message:e.message})?;
+ Ok(VerifiedEvidenceBundle{data})
+}
