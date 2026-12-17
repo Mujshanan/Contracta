@@ -55,7 +55,7 @@ def verify_execution_provenance(
         _reject("PROVENANCE_ROLE_SEPARATION","authorizer and execution-attestor trust pins must be distinct")
     # The signed authorization is bound to the exact run, contract, evaluator,
     # and evidence bundle repeated in every execution record.
-    records=[json.loads(line) for line in raw_log.decode("ascii")[:-1].split("\\n")]
+    records=[json.loads(line) for line in raw_log.decode("ascii")[:-1].split("\n")]
     for row in records:
         if (row["run_id"]!=auth["run_id"] or row["contract_digest"]!=auth["contract_digest"]
             or row["evaluator_semantic_version"]!=auth["evaluator_semantic_version"]
