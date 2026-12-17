@@ -8,22 +8,26 @@ Status: normative draft inventory. Parser tests cover the implemented subset; de
 | LEX-002 | forbidden § or ± | BAD_GLYPH with UTF-8 byte offset | parser |
 | PATH-001 | valid numbered path | accept | parser |
 | PATH-002 | malformed/short path | MALFORMED_PATH | parser |
+| PATH-004 | sibling group starts outside 0/1 or has a gap | GAP | parser |
 | PATH-003 | duplicate path | DUPLICATE_PATH | parser |
 | TREE-001 | connector depth matches path | accept | parser |
 | TREE-002 | connector depth differs | TREE_MISMATCH | parser |
 | GAP-001 | dense sibling ordinals | accept | parser |
 | GAP-002 | missing sibling ordinal | GAP | parser |
-| CONT-001 | dangling operator at EOF | CONTINUATION_ERROR | parser |
+| CONT-001 | dangling operator at EOF or before next node | CONTINUATION_ERROR | parser |
+| CONT-004 | continuation is not more deeply indented | UNNUMBERED_CLAUSE | parser |
 | CONT-002 | free-standing clause | UNNUMBERED_CLAUSE | parser |
 | CONT-003 | indented continuation | preserve LF continuation | parser |
 | CAN-001 | blank/guide-line changes | same canonical bytes | canonicalizer |
 | CAN-002 | connector presentation changes | same canonical bytes | canonicalizer |
 | CAN-003 | hash/signature value changes | same canonical bytes | canonicalizer |
 | CAN-004 | public key changes | canonical bytes change | canonicalizer |
+| CAN-005 | assignment spacing inside quoted text changes | canonical bytes change | canonicalizer |
 | SIG-001 | 128-hex signature | shape accepted; verification not asserted | trailer |
 | SIG-002 | 64-hex signature | TRAILER_FORMAT | trailer |
 | SIG-003 | valid public key and matching fingerprint | shape accepted | trailer |
 | SIG-004 | mismatched fingerprint | TRAILER_KEY_FINGERPRINT | trailer |
+| SIG-005 | partial trailer | TRAILER_FORMAT | trailer |
 | SEM-001 | zero denominator | ABSTAIN before ratio | deferred evaluator |
 | SEM-002 | missing/nonfinite/out-of-range evidence | ABSTAIN | deferred evaluator |
 | SEM-003 | admitted evidence with shortfall | FAIL | deferred evaluator |
