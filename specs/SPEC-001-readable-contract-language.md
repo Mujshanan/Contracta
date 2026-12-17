@@ -16,7 +16,7 @@ A node begins with ¶ and a path of at least two non-negative decimal integers s
 
 The final path component is the sibling ordinal. Siblings share the exact preceding path prefix, MUST be unique, and MUST be dense. For each sibling group, the first ordinal MUST be 0 or 1; all following ordinals are consecutive. A parent need not be materialized. Thus ¶1.0 and ¶1.1 are siblings; ¶1.0 and ¶2.0 are not. A one-component path is malformed.
 
-Connector lines use zero or more four-column guide indentation units followed by ├── or └── and a numbered node. Connector depth MUST equal path depth below its section root (number of path components minus two); otherwise TREE_MISMATCH. Connectors are presentation metadata.
+Connector lines use zero or more four-column guide indentation units followed by ├── or └── and a numbered node. Connector depth MUST equal the number of path components minus one. The most recent node at the preceding connector depth MUST have a path prefix matching the numbered node's parent path; a section root ¶N.0 supplies the parent prefix for its first-level children. A mismatch in depth or parent identity produces TREE_MISMATCH. Connectors are presentation metadata.
 
 ## 4. Presentation and continuations
 Blank lines and guide-only lines containing spaces/TAB and │ or ─ are ignored. Spacing around the first := outside quoted strings is presentation-only. A non-node line may continue the preceding node only when more deeply indented and the preceding text is lexically open (quoted string, open delimiter, or dangling continuation operator). Otherwise it is UNNUMBERED_CLAUSE; open syntax at EOF is CONTINUATION_ERROR.
