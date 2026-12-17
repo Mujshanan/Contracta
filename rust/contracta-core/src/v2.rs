@@ -240,7 +240,7 @@ pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
     // Match Python's duplicate-key rejection before serde_json's map can
     // collapse duplicate object members into a single value.
     for key in MANIFEST_KEYS {
-        let token = format!("\\\"{}\\\":", key);
+        let token = format!("\"{}\":", key);
         let occurrences = raw.windows(token.len()).filter(|window| *window == token.as_bytes()).count();
         if occurrences > 1 {
             return err("GRAMMAR_DUPLICATE", format!("duplicate manifest key {key}"));
