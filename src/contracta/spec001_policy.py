@@ -12,10 +12,12 @@ import hashlib
 import json
 import re
 from typing import Any
+from collections.abc import Callable
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from .spec001 import ParseResult
 from .spec001_trust import (
     TrustPolicy, TrustedKey, TrustVerdict, _policy_is_well_formed,
     evaluate_signer_trust,
@@ -30,7 +32,7 @@ class PolicyVerdict(str, Enum):
 
 @dataclass(frozen=True)
 class PolicyVerification:
-    verdict: str
+    verdict: PolicyVerdict
     policy: TrustPolicy | None = None
     sequence: int | None = None
     digest_sha256: str | None = None
@@ -180,13 +182,21 @@ def evaluate_authenticated_signer_trust(
     pinned_root_public_key_hex: str | None,
     highest_accepted_sequence: int | None,
     required_scope: str,
-) -> TrustVerdict:
-    """Authorize only after re-verifying the original signed envelope.
+    persist_sequence: Callable[[int | None, int], bool] | None,
+) -> tuple[TrustVerdict, PolicyVerification]:
+    """Authenticate, durably advance policy sequence, then authorize a signer.
 
-    A caller-constructed PolicyVerification object is deliberately not accepted
-    as a capability. The caller remains responsible for atomically persisting
-    the accepted sequence before treating TRUSTED as an operational decision.
+    The function deliberately accepts raw envelope bytes, never a
+    caller-constructible PolicyVerification as an authentication capability.
+    persist_sequence must implement an atomic compare-and-set from the supplied
+    previous high-water mark to the verified sequence, and return True only
+    after rollback-resistant durable persistence succeeds.
     """
+    if type(parse_result) is not ParseResult or not parse_result.ok:
+        return TrustVerdict.ABSTAIN, PolicyVerification(
+            PolicyVerdict.ABSTAIN, reason="invalid contract parse result"
+        )
+
     verification = verify_policy_envelope(
         envelope_bytes,
         pinned_root_public_key_hex=pinned_root_public_key_hex,
@@ -195,6 +205,32 @@ def evaluate_authenticated_signer_trust(
     if (
         verification.verdict != PolicyVerdict.TRUSTED
         or type(verification.policy) is not TrustPolicy
+        or type(verification.sequence) is not int
     ):
-        return TrustVerdict.ABSTAIN
-    return evaluate_signer_trust(parse_result, verification.policy, required_scope)
+        return TrustVerdict.ABSTAIN, verification
+
+    if not callable(persist_sequence):
+        return TrustVerdict.ABSTAIN, PolicyVerification(
+            PolicyVerdict.ABSTAIN,
+            sequence=verification.sequence,
+            digest_sha256=verification.digest_sha256,
+            reason="durable sequence persistence callback required",
+        )
+    try:
+        persisted = persist_sequence(
+            highest_accepted_sequence, verification.sequence
+        )
+    except Exception:
+        persisted = False
+    if type(persisted) is not bool or not persisted:
+        return TrustVerdict.ABSTAIN, PolicyVerification(
+            PolicyVerdict.ABSTAIN,
+            sequence=verification.sequence,
+            digest_sha256=verification.digest_sha256,
+            reason="atomic policy sequence persistence failed",
+        )
+
+    verdict = evaluate_signer_trust(
+        parse_result, verification.policy, required_scope
+    )
+    return verdict, verification
