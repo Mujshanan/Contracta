@@ -1,7 +1,7 @@
 """Signed source-attestation and evidence-bundle verification for Contracta v2."""
 from __future__ import annotations
 import hashlib, json, re
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from contracta_execution_log import ExecutionLogError, _canonical, _pairs, verify_execution_log
@@ -69,6 +69,26 @@ def verify_source_attestation(
             "uncertainty_decimal":a["uncertainty_decimal"],"measured_at_unix":a["measured_at_unix"],
             "calibration_digest":a["calibration_digest"],"nonce":a["nonce"]}
 
+class VerifiedEvidenceBundle(Mapping[str, Any]):
+    """Read-only result created only by the source verifier API."""
+    __slots__ = ("_data",)
+    _seal = object()
+
+    def __init__(self, data: dict[str, Any], seal: object):
+        if seal is not self._seal:
+            raise TypeError("VerifiedEvidenceBundle must be created by the verifier")
+        self._data = dict(data)
+
+    def __getitem__(self, key: str) -> Any:
+        return self._data[key]
+
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
 def verify_execution_provenance_with_sources(
     raw_log:bytes, authorization_raw:bytes, checkpoint_raw:bytes, source_attestations:Iterable[bytes], *,
     trusted_authorizer_fingerprint:str, trusted_checkpoint_fingerprint:str,
@@ -107,3 +127,9 @@ def verify_execution_provenance_with_sources(
         if row["source_attestations"]!=digests: _reject("SOURCE_LOG_BINDING","execution record source references differ from verified source attestations")
     return {**base,"source_attestation_digests":digests,"source_count":len(verified),
             "evidence_digest":evidence_digest,"source_claims":verified,"final_closure_digest":closures[-1]}
+
+
+def verify_execution_provenance_with_sources_typed(*args: Any, **kwargs: Any) -> VerifiedEvidenceBundle:
+    """Return a verifier-issued evidence capability for verdict recalculation."""
+    data = verify_execution_provenance_with_sources(*args, **kwargs)
+    return VerifiedEvidenceBundle(data, VerifiedEvidenceBundle._seal)
