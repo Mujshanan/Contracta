@@ -7,10 +7,10 @@
 
 | ID | Choke point | Failure consequence | Required closure | Current state |
 |---|---|---|---|---|
-| CP-01 | Canonical AST schema | Parser differentials or ambiguous semantic identity | Publish exact machine-readable schema and canonical AST fixtures | OPEN |
+| CP-01 | Canonical AST schema | Parser differentials or ambiguous semantic identity | Publish exact machine-readable schema and canonical AST fixtures | SCHEMA DRAFT PUBLISHED; FIXTURES AND REVIEW OPEN |
 | CP-02 | Source/AST identity and trailer boundary | Signature may bind different bytes than verifier expects | Freeze source-body boundary, source digest, AST digest, signature bytes | OPEN |
 | CP-03 | Key authorization | Self-signed substituted key may be mistaken for trusted signer | External fingerprint/key policy and negative substitution vectors | SPECIFIED; TESTS OPEN |
-| CP-04 | Evidence provenance | Caller can forge docs/freshness gates | Verifier-produced attestations bound to evidence and policy digest | OPEN |
+| CP-04 | Evidence provenance | Caller can forge docs/freshness gates | Verifier-produced attestations bound to evidence and policy digest | SEPARATE SCHEMA DRAFT PUBLISHED; CRYPTOGRAPHIC BINDING AND TESTS OPEN |
 | CP-05 | Preconditions and denominator safety | Division by zero or inconsistent guard order | Explicit precondition AST and shared evaluation order | SPECIFIED; FIXTURES OPEN |
 | CP-06 | Derived mathematical bounds | Valid evidence can abstain before a hard policy failure | Prove declared derived intervals contain all results over primitive domains | SPECIFIED; RANGE ANALYZER OPEN |
 | CP-07 | Exact arithmetic | Python/Rust/Lean disagreement or overflow | Shared rational semantics and arithmetic vectors | SPECIFIED; IMPLEMENTATION OPEN |
@@ -45,12 +45,12 @@ The debt example requires these corrections before it can become a signed golden
 
 The following are mandatory before marking the 1.10 documents FROZEN:
 
-- exact AST schema;
+- reviewed and frozen AST schema (draft schema now published);
 - complete expression and declaration grammar;
 - exact source-body/trailer boundary;
 - deterministic canonical JSON byte fixture;
 - deterministic Ed25519 golden vector;
-- exact evidence-envelope and verifier-attestation schema;
+- reviewed and frozen evidence-envelope and verifier-attestation schemas (draft schemas now published);
 - executable Python parser/evaluator vectors;
 - independent Rust agreement for all mandatory vectors;
 - no unexplained mismatch in verdict, cause, digest, or status.
