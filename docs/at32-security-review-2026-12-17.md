@@ -36,7 +36,7 @@ No cryptographic bypass was observed in the inspected pin-comparison paths. The 
 
 **Severity: Mitigated in the Rust service prototype; production gate remains open pending deployment review.**
 
-Source verification checks the externally configured `expected_nonce` and rejects values listed in `consumed_nonces`. It also rejects duplicate nonces within one verifier invocation. However, `consumed_nonces` is a caller-provided snapshot; verification does not atomically reserve or persist a nonce. The end-to-end tests pass an empty consumed-nonce collection. The same still-valid signed attestation can therefore be submitted again if the caller again supplies an empty/stale set and the run/contract bindings remain the same.
+This describes the original verifier path before the Rust ledger-backed service. The Python/reference path still accepts caller-provided `expected_nonce` and `consumed_nonces` state and is not a production replay boundary. The Rust service now derives the candidate nonce from the submitted signed attestation and requires a matching, unexpired challenge in its persistent ledger.
 
 The run/contract binding prevents simple cross-run substitution, but does not provide one-time-use semantics. A static expected nonce is not a substitute for durable consumption.
 
@@ -89,7 +89,7 @@ AT-32 must remain **experimental / not production-certified** until:
 
 1. The Linux socket worker is deployed under a dedicated OS identity with protected executable, trust config, socket parent, and SQLite ledger paths; peer UID policy, service-manager sandboxing, and denial-of-service controls are independently reviewed.
 2. Trust pins are provisioned and updated through an authenticated, auditable trust-store mechanism.
-3. The Rust nonce ledger is deployed with protected local storage, WAL/SHM permissions, backup/recovery, trusted challenge issuance, clock rollback policy, and crash/retry procedures; Python must not be used as the security authority.
+3. The Rust nonce ledger is deployed with protected local storage, WAL/SHM permissions, backup/recovery, trusted source-to-challenge delivery, clock rollback policy, and crash/retry procedures; Python must not be used as the security authority.
 4. Shared Python/Rust boundary vectors cover timestamp and policy-type limits in addition to the existing natural-number parity vectors.
 5. The duplicate-policy fix passes CI on the exact reviewed commit.
 6. An independent reviewer examines the final protocol, implementation, deployment configuration, and threat model.
