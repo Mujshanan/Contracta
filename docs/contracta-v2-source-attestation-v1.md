@@ -40,10 +40,18 @@ For each source identity, the verifier receives an independently provisioned pol
 - allowed quantity/unit pairs;
 - allowed measurement methods;
 - allowed calibration digests;
-- maximum measurement age and permitted future clock skew;
-- expected nonce issued for the current run.
+- `max_age_seconds`: nonnegative signed-64-bit integer;
+- `future_skew_seconds`: nonnegative signed-64-bit integer.
 
-The verifier also receives a trusted current-time value and a set of already-consumed nonces. Nonce consumption MUST be committed atomically by the caller after successful verification; a stateless verifier cannot guarantee global replay prevention. The expected nonce must be fresh and scoped to a run. Production deployment still needs trusted time and a durable nonce registry.
+The verifier obtains current time from its trusted execution environment. Booleans, floats, negative values, and values outside the signed-64-bit domain MUST be rejected for timestamps and freshness limits. Python and Rust use the same error categories for these boundaries.
+
+### 3.1 Challenge issuance and consumption
+
+The Linux Rust verifier service exposes challenge issuance only through its authenticated Unix-domain socket. A client requests a challenge for a configured `source_id`; the service generates 32 random bytes, returns the nonce once, and stores only a domain-separated hash with issue and expiry times. TTL is bounded to 1–3600 seconds, defaulting to 300 seconds. At most 32 outstanding unexpired challenges are allowed per source.
+
+The nonce is delivered to the measurement source through a separately trusted channel and included in its signed attestation. The verifier derives the candidate nonce from the signed envelope, checks source identity and signature, then atomically consumes the matching unexpired challenge in the SQLite ledger before issuing a verified capability. The challenge is source-bound and single-use. Unknown, reused, expired, not-yet-valid, and wrong-source challenges MUST fail closed. A lost response after commit consumes the challenge; the caller must obtain a new one.
+
+Challenge issuance is disabled in stdin/stdout mode. The socket service authorizes clients using kernel peer UID credentials and a configured allowlist. This does not authenticate the physical source or secure delivery of the challenge to it; those remain deployment responsibilities. The Python verifier remains a reference/conformance implementation, not the replay-prevention security authority.
 
 ## 4. Evidence bundle identity
 
@@ -71,7 +79,7 @@ The evidence digest is SHA-256 of the bundle domain prefix followed by canonical
 3. Match source identity and key fingerprint against external source policy.
 4. Verify Ed25519 signature.
 5. Validate quantity/unit, method and calibration policy.
-6. Check run/contract binding, expected nonce, consumed-nonce state and freshness window.
+6. Check run/contract binding, source-bound challenge validity/consumption and freshness window.
 7. Compute each attestation digest and the deterministic bundle digest.
 8. Require the bundle digest to equal the run authorization and every log record.
 9. Require each log record's source references to equal the exact verified attestation set.
@@ -101,4 +109,4 @@ These are protocol rejections, not runtime verdicts.
 
 Python and Rust consume the same deterministic fixture and exact-category negative vectors. Fixture signing keys are public test material and MUST NOT be used in deployments.
 
-This candidate does not yet implement source-key rotation/revocation, trusted timestamping, calibration-certificate chain validation, sensor hardware attestation, multi-source quorum/independence, or atomic nonce storage. It does not assign a higher assurance grade merely because a signature verifies.
+This candidate does not yet implement source-key rotation/revocation, hardware-backed trusted timestamping, calibration-certificate chain validation, sensor hardware attestation, or multi-source quorum/independence. The SQLite nonce/challenge ledger is an experimental local single-host mechanism, not distributed consensus. Production use requires protected service identity, database/backup controls, clock rollback policy, authenticated trust-store lifecycle, and independent deployment review. It does not assign a higher assurance grade merely because a signature verifies.
