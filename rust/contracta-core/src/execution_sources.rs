@@ -1,10 +1,10 @@
 //! Signed source-attestation and evidence-bundle verification.
-use crate::execution_log::{verify_execution_log,ExecutionLogError};
+use crate::execution_log::ExecutionLogError;
 use crate::execution_provenance::verify_execution_provenance;
 use ed25519_dalek::{Signature,Verifier,VerifyingKey};
 use serde_json::{Map,Value};
 use sha2::{Digest,Sha256};
-use std::collections::{BTreeMap,BTreeSet};
+use std::collections::BTreeSet;
 
 const DOMAIN:&[u8]=b"contracta.v2.source-attestation.v1:";
 const PROFILE:&str="contracta.v2.source-attestation.v1";
@@ -66,7 +66,7 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
 /// construct or mutate trusted claims outside this module.
 #[derive(Debug, Clone)]
 pub struct VerifiedEvidenceBundle {
-    data: Value,
+    pub(crate) data: Value,
 }
 impl VerifiedEvidenceBundle {
     pub fn run_id(&self) -> &str { self.data["run_id"].as_str().unwrap_or("") }
