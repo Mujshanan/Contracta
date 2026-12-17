@@ -44,8 +44,8 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
  if policy["fingerprint"].as_str()!=Some(get(&o,"source_fingerprint")?){return reject("SOURCE_TRUST","source fingerprint does not match external source policy");}
  let pub_hex=get(&o,"public_key")?;let sig_hex=get(&o,"signature")?;
  if !hex_ok(pub_hex,64)||!hex_ok(sig_hex,128){return reject("SOURCE_SCHEMA","public key or signature has invalid lowercase-hex length");}
- let pub=decode(pub_hex);let key:[u8;32]=pub.as_slice().try_into().expect("validated key length");
- let actual=format!("sha256:{:x}",Sha256::digest(&pub));if actual!=get(&o,"source_fingerprint")?{return reject("SOURCE_KEY","source fingerprint does not match public key");}
+ let pubkey=decode(pub_hex);let key:[u8;32]=pubkey.as_slice().try_into().expect("validated key length");
+ let actual=format!("sha256:{:x}",Sha256::digest(&pubkey));if actual!=get(&o,"source_fingerprint")?{return reject("SOURCE_KEY","source fingerprint does not match public key");}
  let mut payload=o.clone();let sig_text=payload.remove("signature").and_then(|v|v.as_str().map(str::to_owned)).ok_or_else(||ExecutionLogError{code:"SOURCE_SCHEMA",message:"signature missing".into()})?;
  let vk=VerifyingKey::from_bytes(&key).map_err(|_|ExecutionLogError{code:"SOURCE_KEY",message:"invalid Ed25519 public key".into()})?;
  let sig=Signature::from_slice(&decode(&sig_text)).map_err(|_|ExecutionLogError{code:"SOURCE_SCHEMA",message:"invalid signature encoding".into()})?;
@@ -64,7 +64,7 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
 
 /// Verify source claims, run authorization, execution records, and checkpoint.
 /// Policies, current time, and consumed nonce state are external verifier inputs.
-pub fn verify_execution_provenance_with_sources(
+pubkey fn verify_execution_provenance_with_sources(
  raw_log:&[u8],authorization_raw:&[u8],checkpoint_raw:&[u8],source_attestations:&[Vec<u8>],
  trusted_authorizer:&str,trusted_checkpoint:&str,allowed_evaluators:&[&str],
  source_policies:&Value,now_unix:i64,consumed_nonces:&[String],
