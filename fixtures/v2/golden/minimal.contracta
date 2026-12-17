@@ -4,7 +4,7 @@ CONTRACTA 2
 2 version: 2
 3 signer: owner
 4 tier: L0
-5 manifest: sha256:cab34a6499fe922005113471a08e2c11074dd26c0f10bebe30eb0d15ea64cf24
+5 manifest: sha256:d0b4a81f774cb610a4da32c53e68df9253fd5febc66df0a2e9dfe14ebc902b4b
 -- end identity --
 [evidence]
 1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact
@@ -20,7 +20,7 @@ CONTRACTA 2
 1 requirement: deterministic_evaluator mandatory: true
 -- end guarantees --
 END CONTRACTA 2
-hash: sha256:90f6caa9e9cc9dc08aaa4ccd8abc654a67e02a522d71f30bdf00b074669c78f6
-sig: ed25519:8c95c410ca4983df50aad6531808c5ce2421badfd59d9912efb12cd13cdf2d220b247bb25516c241b379e7c3be09007cdf667dab844ec15ebaeea3a4514bf507
+hash: sha256:5682d85d399f6c2e828ae4e1acd1846e39df184e6f15b2b7fc6cd55e110c1fba
+sig: ed25519:6dcf6950934dd3b367661c29728c4d6e99c07ac7b1282c03358f141e4595190ac7b99b9d55cb859b2a7c50269861405a460aa60f982d8a3833b160d1931f3803
 pub: ed25519:ebc198b8b8bfae7723278c3b31629f29de72829797ccc8c2ccce6d9436a4cff2
 key: sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93
