@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schema/v1/reuse-disposition.schema.json",
+  "title": "Contracta Core Reuse Disposition v1",
+  "type": "string",
+  "enum": ["INHERITED", "RECERTIFIED", "WITHDRAWN"]
+}
