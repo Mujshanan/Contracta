@@ -3,13 +3,14 @@
 //! The ledger stores a domain-separated hash of each nonce, not the nonce itself.
 //! A UNIQUE(source_id, nonce_hash) constraint is the cross-process replay barrier.
 //! The database and its parent directory must be protected by the deployment OS.
-use rusqlite::{params, Connection, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const NONCE_DOMAIN: &[u8] = b"contracta.v2.nonce-ledger.v1:";
 const SCHEMA_VERSION: i64 = 1;
+const CHALLENGE_DOMAIN: &[u8] = b"contracta.v2.challenge.v1:";
 
 #[derive(Debug, Clone)]
 pub struct NonceUse {
@@ -64,6 +65,16 @@ impl NonceLedger {
                 PRIMARY KEY (source_id, nonce_hash)
              ) WITHOUT ROWID;"
         ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS issued_challenges (
+                source_id TEXT NOT NULL,
+                nonce_hash TEXT NOT NULL,
+                expires_at_unix INTEGER NOT NULL,
+                issued_at_unix INTEGER NOT NULL,
+                consumed_at_unix INTEGER,
+                PRIMARY KEY (source_id, nonce_hash)
+             ) WITHOUT ROWID;"
+        ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         if version > SCHEMA_VERSION {
@@ -84,6 +95,45 @@ impl NonceLedger {
         conn.pragma_update(None, "synchronous", "FULL")
             .map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         Ok(conn)
+    }
+
+    /// Issue a cryptographically random, one-time challenge for a trusted source.
+    /// Only the nonce hash is persisted; the returned plaintext is shown once.
+    pub fn issue_challenge(
+        &self,
+        source_id: &str,
+        now_unix: i64,
+        ttl_seconds: i64,
+    ) -> Result<String, NonceLedgerError> {
+        if source_id.is_empty() || now_unix < 0 || !(1..=3600).contains(&ttl_seconds) {
+            return Err(error("CHALLENGE_INPUT", "source_id, issue time, or TTL is invalid"));
+        }
+        let expires = now_unix.checked_add(ttl_seconds)
+            .ok_or_else(|| error("CHALLENGE_INPUT", "challenge expiry overflows"))?;
+        let mut bytes = [0u8; 32];
+        #[cfg(target_os = "linux")]
+        {
+            use std::io::Read;
+            std::fs::File::open("/dev/urandom")
+                .and_then(|mut f| f.read_exact(&mut bytes))
+                .map_err(|e| error("CHALLENGE_RANDOM", e.to_string()))?;
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            return Err(error("CHALLENGE_RANDOM", "secure challenge generation is currently supported only on Linux"));
+        }
+        let nonce = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let digest = format!("{:x}", Sha256::digest([CHALLENGE_DOMAIN, nonce.as_bytes()].concat()));
+        let mut conn = self.connect()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+        tx.execute(
+            "INSERT INTO issued_challenges (source_id, nonce_hash, expires_at_unix, issued_at_unix, consumed_at_unix)
+             VALUES (?1, ?2, ?3, ?4, NULL)",
+            params![source_id, digest, expires, now_unix],
+        ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+        tx.commit().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+        Ok(nonce)
     }
 
     /// Atomically consume a batch. Either every nonce is committed or none is.
@@ -109,6 +159,18 @@ impl NonceLedger {
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         for item in uses {
+            let challenge_hash = format!("{:x}", Sha256::digest([CHALLENGE_DOMAIN, item.nonce.as_bytes()].concat()));
+            let challenge: Option<i64> = tx.query_row(
+                "SELECT expires_at_unix FROM issued_challenges
+                 WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
+                params![item.source_id, challenge_hash],
+                |row| row.get(0),
+            ).optional().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+            match challenge {
+                Some(expiry) if item.consumed_at_unix <= expiry => {},
+                Some(_) => return Err(error("CHALLENGE_EXPIRED", "issued challenge has expired")),
+                None => return Err(error("CHALLENGE_UNKNOWN", "nonce was not issued or was already consumed")),
+            }
             let result = tx.execute(
                 "INSERT INTO consumed_nonces
                  (source_id, nonce_hash, run_id, contract_digest, attestation_digest, consumed_at_unix)
@@ -123,6 +185,11 @@ impl NonceLedger {
                 }
                 return Err(error("NONCE_LEDGER_UNAVAILABLE", e.to_string()));
             }
+            tx.execute(
+                "UPDATE issued_challenges SET consumed_at_unix = ?3
+                 WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
+                params![item.source_id, challenge_hash, item.consumed_at_unix],
+            ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         }
         tx.commit().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))
     }
