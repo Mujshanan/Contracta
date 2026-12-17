@@ -453,4 +453,68 @@ mod tests {
         let _ = std::fs::remove_file(ledger_path);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unix_socket_round_trip_authenticates_peer_and_issues_challenge() {
+        use std::os::unix::net::{UnixListener, UnixStream, Shutdown};
+        let socket = std::env::temp_dir().join(format!("contracta-ipc-roundtrip-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&socket);
+        let listener = UnixListener::bind(&socket).unwrap();
+        let mut quantities = BTreeMap::new();
+        quantities.insert("displacement".to_string(), vec!["mm".to_string()]);
+        let config = TrustConfig {
+            contract_signer_fingerprint: "sha256:contract".into(),
+            authorizer_fingerprint: "sha256:authorizer".into(),
+            checkpoint_fingerprint: "sha256:checkpoint".into(),
+            allowed_evaluator_versions: vec!["contracta.v2.evaluator.v1".into()],
+            evaluator_semantic_version: "contracta.v2.evaluator.v1".into(),
+            source_policies: vec![SourcePolicy {
+                source_id: "sensor-A".into(),
+                fingerprint: "sha256:source".into(),
+                quantities,
+                allowed_methods: vec!["method-v1".into()],
+                allowed_calibration_digests: vec!["sha256:calibration".into()],
+                expected_nonce: String::new(),
+                max_age_seconds: 300,
+                future_skew_seconds: 5,
+            }],
+            nonce_ledger_path: std::env::temp_dir().join(format!("contracta-ipc-ledger-{}.sqlite", std::process::id())),
+            allowed_client_uids: vec![unsafe { libc::getuid() }],
+        };
+        let server_config = config.clone();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            authorize_peer(&stream, &server_config.allowed_client_uids).unwrap();
+            handle_authorized_stream(stream, server_config);
+        });
+        let mut client = UnixStream::connect(&socket).unwrap();
+        client.write_all(br#"{"operation":"issue_challenge","source_id":"sensor-A"}"#).unwrap();
+        client.shutdown(Shutdown::Write).unwrap();
+        let mut output = String::new();
+        client.read_to_string(&mut output).unwrap();
+        server.join().unwrap();
+        let result: Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(result["ok"], true);
+        assert_eq!(result["nonce"].as_str().unwrap().len(), 64);
+        let _ = std::fs::remove_file(socket);
+        let _ = std::fs::remove_file(config.nonce_ledger_path);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unix_socket_peer_uid_allowlist_rejects_unlisted_client() {
+        use std::os::unix::net::{UnixListener, UnixStream};
+        let socket = std::env::temp_dir().join(format!("contracta-ipc-deny-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&socket);
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            authorize_peer(&stream, &[u32::MAX]).unwrap_err().0
+        });
+        let client = UnixStream::connect(&socket).unwrap();
+        assert_eq!(server.join().unwrap(), "IPC_PEER_DENIED");
+        drop(client);
+        let _ = std::fs::remove_file(socket);
+    }
+
 }
