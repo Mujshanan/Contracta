@@ -17,7 +17,7 @@
       "assurance_grade": "SOURCE_ATTESTED",
       "step_index": 0,
       "previous_closure_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "closure_digest": "sha256:0478b31b3b5aadf74ef846de1d25b72ef792403a6b4fbdc249615d3f2b4309"
+      "closure_digest": "sha256:0478b31b3b5aadf74ef846de1d25b72ef792403a6b4fbdc249615d1f3d2b4309"
     },
     {
       "protocol_version": "contracta.v2.execution-log.v1",
