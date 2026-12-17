@@ -6,7 +6,7 @@ Status: experimental implementation; not a production service or security certif
 
 - `nonce_ledger::NonceLedger` is a SQLite-backed durable replay ledger.
 - `verify_execution_provenance_with_sources_typed_and_ledger` verifies the signed run, log, checkpoint, source attestations, evidence-bundle binding, then atomically consumes the complete nonce batch before issuing a typed Rust capability.
-- `contracta-verifier` is a single-request Rust worker. It loads trust configuration from a separate file, obtains current time from the operating system, verifies the signed contract and provenance, uses the durable nonce ledger, independently recalculates verdicts, and emits one JSON response.
+- `contracta-verifier` is a Rust verifier worker with single-request stdin/stdout mode and a Linux Unix-domain-socket service mode. It loads trust configuration from a separate file, obtains current time from the operating system, verifies the signed contract and provenance, uses the durable nonce ledger, independently recalculates verdicts, and emits one JSON response.
 
 ## Nonce-ledger semantics
 
@@ -99,6 +99,7 @@ ProtectHome=yes
 ReadWritePaths=/var/lib/contracta /run/contracta
 MemoryMax=256M
 CPUQuota=100%
+TasksMax=64
 Restart=on-failure
 
 [Install]
