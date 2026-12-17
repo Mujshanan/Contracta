@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schema/v1/contract.schema.json",
+  "title": "Contracta Core Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "rules"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "version": { "const": 1 },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/gateRule" }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Non-semantic descriptive metadata; excluded from evaluation digest."
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "verdictAction": {
+      "enum": ["FAIL", "ABSTAIN", "OUT_OF_ENVELOPE", "INVALID_EVIDENCE"]
+    },
+    "gateRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "pred"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "pred": { "$ref": "#/$defs/pred" },
+        "on_fail": { "$ref": "#/$defs/verdictAction" }
+      }
+    },
+    "pred": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": { "kind": { "const": "true_pred" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "actual", "low", "high"],
+          "properties": {
+            "kind": { "const": "within_envelope" },
+            "actual": { "$ref": "#/$defs/natural" },
+            "low": { "$ref": "#/$defs/natural" },
+            "high": { "$ref": "#/$defs/natural" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "prev_norm", "curr_norm", "ratio_num", "ratio_den"],
+          "properties": {
+            "kind": { "const": "contraction_bound" },
+            "prev_norm": { "$ref": "#/$defs/natural" },
+            "curr_norm": { "$ref": "#/$defs/natural" },
+            "ratio_num": { "$ref": "#/$defs/natural" },
+            "ratio_den": { "$ref": "#/$defs/positiveNatural" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "expected", "actual"],
+          "properties": {
+            "kind": { "const": "hash_match" },
+            "expected": { "$ref": "#/$defs/digest" },
+            "actual": { "$ref": "#/$defs/digest" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "left", "right"],
+          "properties": {
+            "kind": { "const": "and" },
+            "left": { "$ref": "#/$defs/pred" },
+            "right": { "$ref": "#/$defs/pred" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "left", "right"],
+          "properties": {
+            "kind": { "const": "or" },
+            "left": { "$ref": "#/$defs/pred" },
+            "right": { "$ref": "#/$defs/pred" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "inner"],
+          "properties": {
+            "kind": { "const": "not" },
+            "inner": { "$ref": "#/$defs/pred" }
+          }
+        }
+      ]
+    },
+    "natural": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "positiveNatural": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}
