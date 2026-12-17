@@ -170,14 +170,15 @@ impl NonceLedger {
         for item in uses {
             let challenge_hash = format!("{:x}", Sha256::digest([CHALLENGE_DOMAIN, item.nonce.as_bytes()].concat()));
             if require_issued {
-                let challenge: Option<i64> = tx.query_row(
-                    "SELECT expires_at_unix FROM issued_challenges
+                let challenge: Option<(i64, i64)> = tx.query_row(
+                    "SELECT issued_at_unix, expires_at_unix FROM issued_challenges
                      WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
                     params![item.source_id, challenge_hash],
-                    |row| row.get(0),
+                    |row| Ok((row.get(0)?, row.get(1)?)),
                 ).optional().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
                 match challenge {
-                    Some(expiry) if item.consumed_at_unix <= expiry => {},
+                    Some((issued, expiry)) if item.consumed_at_unix >= issued && item.consumed_at_unix <= expiry => {},
+                    Some((issued, _)) if item.consumed_at_unix < issued => return Err(error("TRUSTED_TIME", "clock precedes challenge issuance time")),
                     Some(_) => return Err(error("CHALLENGE_EXPIRED", "issued challenge has expired")),
                     None => return Err(error("CHALLENGE_UNKNOWN", "nonce was not issued or was already consumed")),
                 }
@@ -287,4 +288,38 @@ mod tests {
         assert_eq!(ledger.consumed_count().unwrap(), 1);
         let _ = std::fs::remove_file(p);
     }
+    #[test]
+    fn issued_challenge_is_random_source_bound_and_one_time() {
+        let p = path("challenge-once");
+        let ledger = NonceLedger::open(&p).unwrap();
+        let nonce = ledger.issue_challenge("sensor-A", 1_800_000_000, 300).unwrap();
+        assert_eq!(nonce.len(), 64);
+        assert!(nonce.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        let mut use_a = item(&nonce, "sensor-A");
+        use_a.consumed_at_unix = 1_800_000_100;
+        ledger.consume_issued_batch(&[use_a.clone()]).unwrap();
+        assert_eq!(ledger.consume_issued_batch(&[use_a]).unwrap_err().code, "CHALLENGE_UNKNOWN");
+        let mut wrong_source = item(&nonce, "sensor-B");
+        wrong_source.consumed_at_unix = 1_800_000_100;
+        assert_eq!(ledger.consume_issued_batch(&[wrong_source]).unwrap_err().code, "CHALLENGE_UNKNOWN");
+        let _ = std::fs::remove_file(p);
+    }
+
+    #[test]
+    fn rejects_unissued_expired_and_not_yet_valid_challenges() {
+        let p = path("challenge-bounds");
+        let ledger = NonceLedger::open(&p).unwrap();
+        assert_eq!(ledger.consume_issued_batch(&[item("not-issued", "sensor-A")]).unwrap_err().code, "CHALLENGE_UNKNOWN");
+        let expired = ledger.issue_challenge("sensor-A", 1000, 10).unwrap();
+        let mut expired_use = item(&expired, "sensor-A");
+        expired_use.consumed_at_unix = 1011;
+        assert_eq!(ledger.consume_issued_batch(&[expired_use]).unwrap_err().code, "CHALLENGE_EXPIRED");
+        let future = ledger.issue_challenge("sensor-A", 2000, 10).unwrap();
+        let mut future_use = item(&future, "sensor-A");
+        future_use.consumed_at_unix = 1999;
+        assert_eq!(ledger.consume_issued_batch(&[future_use]).unwrap_err().code, "TRUSTED_TIME");
+        assert_eq!(ledger.consumed_count().unwrap(), 0);
+        let _ = std::fs::remove_file(p);
+    }
+
 }
