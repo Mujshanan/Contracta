@@ -69,7 +69,17 @@ The inspected implementations use different numeric domains and conversion APIs 
 - Verdict recalculation binds the verified run, contract, evidence digest, and source-attestation digest list to the log, then recomputes first-match verdict and clause from the verified AST.
 - Rust's `VerifiedEvidenceBundle` has private fields outside the crate; this is materially stronger than the Python wrapper, though it is not a substitute for process isolation from untrusted code inside the same crate.
 
-## Remediation added after initial review\n\n- Rust SQLite nonce ledger: atomic batch consume, source-scoped unique nonce hashes, durable persistence, rollback and concurrency tests.\n- Typed Rust source verifier: consumes nonce batch before returning a verifier-issued evidence capability.\n- Rust worker: trust configuration is out-of-band; current time is OS-derived; contract/provenance checks and verdict recalculation occur in Rust.\n- Linux IPC: Unix-domain socket, kernel peer-UID allowlist, 16-request concurrency cap, 30-second read/write timeouts, and 8 MiB request limit.\n- Test coverage includes ledger restart persistence, source scoping, atomic rollback, eight-way concurrent consume, hex-input limits, and kernel peer UID retrieval.\n\nThese are implementation mitigations, not deployment sign-off. The Python verifier remains unsafe against hostile same-process code.\n\n## Review limitations
+## Remediation added after initial review
+
+- Rust SQLite nonce ledger: atomic batch consume, source-scoped unique nonce hashes, durable persistence, rollback and concurrency tests.
+- Typed Rust source verifier: consumes nonce batch before returning a verifier-issued evidence capability.
+- Rust worker: trust configuration is out-of-band; current time is OS-derived; contract/provenance checks and verdict recalculation occur in Rust.
+- Linux IPC: Unix-domain socket, kernel peer-UID allowlist, 16-request concurrency cap, 30-second read/write timeouts, and 8 MiB request limit.
+- Test coverage includes ledger restart persistence, source scoping, atomic rollback, eight-way concurrent consume, hex-input limits, and kernel peer UID retrieval.
+
+These are implementation mitigations, not deployment sign-off. The Python verifier remains unsafe against hostile same-process code.
+
+## Review limitations
 
 This was a source-level adversarial review of the current branch and visible tests, not an independent third-party penetration test, formal proof, or deployment review. No claim is made about hardware key custody, deployment trust-store integrity, database transaction behavior, operating-system isolation, or real sensor truth. A valid signature authenticates a statement; it does not prove the measurement is physically true.
 
