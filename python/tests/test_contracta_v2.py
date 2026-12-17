@@ -107,8 +107,9 @@ class ContractaV2ParserTests(unittest.TestCase):
         body = body_of(self.source)
         with_note = body.replace(b"-- end guarantees --",
                                   b"2 note: reviewed by independent engineer\n-- end guarantees --")
-        self.assertEqual(canonical_ast_bytes(parse_contract_body(body)),
-                         canonical_ast_bytes(parse_contract_body(with_note)))
+        with self.assertRaises(ContractaV2Error) as ctx:
+            parse_contract_body(with_note)
+        self.assertEqual(ctx.exception.code, "STATIC_VALIDATION")
 
     def test_manifest_duplicate_noncanonical_and_schema_rejected(self):
         bad_manifests = (b'{"generator":"a","generator":"b"}',
