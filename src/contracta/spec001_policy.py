@@ -174,12 +174,26 @@ def verify_policy_envelope(
 
 
 def evaluate_authenticated_signer_trust(
-    parse_result: object, verification: PolicyVerification, required_scope: str
+    parse_result: object,
+    envelope_bytes: bytes,
+    *,
+    pinned_root_public_key_hex: str | None,
+    highest_accepted_sequence: int | None,
+    required_scope: str,
 ) -> TrustVerdict:
-    """Authorize a contract signer only under a successfully authenticated policy."""
+    """Authorize only after re-verifying the original signed envelope.
+
+    A caller-constructed PolicyVerification object is deliberately not accepted
+    as a capability. The caller remains responsible for atomically persisting
+    the accepted sequence before treating TRUSTED as an operational decision.
+    """
+    verification = verify_policy_envelope(
+        envelope_bytes,
+        pinned_root_public_key_hex=pinned_root_public_key_hex,
+        highest_accepted_sequence=highest_accepted_sequence,
+    )
     if (
-        type(verification) is not PolicyVerification
-        or verification.verdict != PolicyVerdict.TRUSTED
+        verification.verdict != PolicyVerdict.TRUSTED
         or type(verification.policy) is not TrustPolicy
     ):
         return TrustVerdict.ABSTAIN
