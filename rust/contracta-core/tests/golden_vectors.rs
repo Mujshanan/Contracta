@@ -42,3 +42,42 @@ fn golden_contract_vectors_are_accepted_or_rejected_as_expected() {
         }
     }
 }
+
+
+#[test]
+fn rust_json_canonicalization_matches_shared_v2_ast_fixture() {
+    let root = "../../fixtures/v2/golden";
+    let ast_bytes = fs::read(format!("{root}/minimal.canonical-ast.json"))
+        .expect("shared v2 canonical AST fixture should be present");
+    let ast: Value = serde_json::from_slice(&ast_bytes)
+        .expect("shared v2 canonical AST must be valid JSON");
+    let rust_canonical = serde_json::to_vec(&ast)
+        .expect("Rust must serialize the shared AST");
+    assert_eq!(
+        rust_canonical,
+        ast_bytes,
+        "Rust canonical JSON bytes must match the shared Python v2 golden AST"
+    );
+
+    let manifest_bytes = fs::read(format!("{root}/minimal.manifest.json"))
+        .expect("shared v2 manifest fixture should be present");
+    let manifest: Value = serde_json::from_slice(&manifest_bytes)
+        .expect("shared v2 manifest must be valid JSON");
+    assert_eq!(
+        serde_json::to_vec(&manifest).unwrap(),
+        manifest_bytes,
+        "Rust canonical JSON bytes must match the shared v2 manifest"
+    );
+
+    let vectors_bytes = fs::read(format!("{root}/golden-vectors.json"))
+        .expect("shared v2 vector descriptor should be present");
+    let vectors: Value = serde_json::from_slice(&vectors_bytes)
+        .expect("shared v2 vector descriptor must be valid JSON");
+    assert_eq!(vectors["profile"], "contracta.v2.golden-vectors");
+    assert_eq!(vectors["version"], 1);
+    assert_eq!(vectors["canonical_ast_file"], "minimal.canonical-ast.json");
+    assert_eq!(vectors["manifest_file"], "minimal.manifest.json");
+    assert_eq!(ast["protocol"], "contracta");
+    assert_eq!(ast["version"], 2);
+    assert_eq!(ast["rules"].as_array().unwrap().last().unwrap()["verdict"], "ABSTAIN");
+}
