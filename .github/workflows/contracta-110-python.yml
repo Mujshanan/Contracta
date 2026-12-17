@@ -23,3 +23,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m unittest discover -s python/tests -p "test_*.py" -v
+        env:
+          PYTHONPATH: src
