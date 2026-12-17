@@ -225,6 +225,7 @@ fn serve(_config: TrustConfig, _socket_path: PathBuf) -> Result<(), (String, Str
     Err(("IPC_UNSUPPORTED".into(), "peer-credential Unix socket service currently requires Linux".into()))
 }
 
+// The trust-config path is an administrator-controlled launch argument, never request data.
 fn main() {
     let result = (|| -> Result<(), (String, String)> {
         let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
