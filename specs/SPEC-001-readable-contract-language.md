@@ -14,17 +14,17 @@ Delimiters are ASCII lines CONTRACT <identifier> and END CONTRACT. The earlier �
 ## 3. Numbered nodes and hierarchy
 A node begins with ¶ and a path of at least two non-negative decimal integers separated by dots, followed by optional whitespace and text. Example: ¶3.1.2 verdict := PASS.
 
-The final path component is the sibling ordinal. Siblings share the exact preceding path prefix, MUST be unique, and MUST be dense. A parent need not be materialized. Thus ¶1.0 and ¶1.1 are siblings; ¶1.0 and ¶2.0 are not.
+The final path component is the sibling ordinal. Siblings share the exact preceding path prefix, MUST be unique, and MUST be dense. For each sibling group, the first ordinal MUST be 0 or 1; all following ordinals are consecutive. A parent need not be materialized. Thus ¶1.0 and ¶1.1 are siblings; ¶1.0 and ¶2.0 are not. A one-component path is malformed.
 
 Connector lines use zero or more four-column guide indentation units followed by ├── or └── and a numbered node. Connector depth MUST equal path depth below its section root (number of path components minus two); otherwise TREE_MISMATCH. Connectors are presentation metadata.
 
 ## 4. Presentation and continuations
-Blank lines and guide-only lines containing spaces/TAB and │ or ─ are ignored. Spacing around := is presentation-only. A non-node line may continue the preceding node only when more deeply indented and the preceding text is lexically open (quoted string, open delimiter, or dangling continuation operator). Otherwise it is UNNUMBERED_CLAUSE; open syntax at EOF is CONTINUATION_ERROR.
+Blank lines and guide-only lines containing spaces/TAB and │ or ─ are ignored. Spacing around the first := outside quoted strings is presentation-only. A non-node line may continue the preceding node only when more deeply indented and the preceding text is lexically open (quoted string, open delimiter, or dangling continuation operator). Otherwise it is UNNUMBERED_CLAUSE; open syntax at EOF is CONTINUATION_ERROR.
 
-Continuation text is preserved with one LF between physical lines. Whitespace inside quoted strings is not collapsed. Full expression grammar is deferred.
+Continuation text is preserved with one LF between physical lines and MUST be more deeply indented than its parent line. A new numbered node or END CONTRACT while the previous node remains lexically open produces CONTINUATION_ERROR. Lexical delimiter tracking ignores parentheses and brackets inside quoted strings. Whitespace inside quoted strings is not collapsed. Full expression grammar is deferred.
 
 ## 5. Trailer
-Trailer nodes are ¶0.0 through ¶0.4. Hash and signature values are omitted from canonical identity to avoid self-reference; public key and key fingerprint remain bound.
+The trailer is optional. If any trailer path is present, ¶0.0 and all four fields ¶0.1–¶0.4 are required. Hash and signature values are omitted from canonical identity to avoid self-reference; public key and key fingerprint remain bound.
 
 - SHA-256 digest: sha256: plus exactly 64 hex digits.
 - Ed25519 signature: ed25519: plus exactly 128 hex digits (64 bytes).
