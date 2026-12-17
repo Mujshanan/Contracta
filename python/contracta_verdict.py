@@ -19,7 +19,7 @@ def _compare(actual: int, operator: str, expected: int) -> bool:
     if operator not in ops: _reject("EVAL_CONTRACT", "unsupported comparison operator")
     return ops[operator]
 
-def _validated_evidence(ast: Mapping[str, Any], claims: Iterable[Mapping[str, Any]], digest: str, now: int) -> dict[str, int]:
+def _validated_evidence(ast: Mapping[str, Any], claims: Iterable[Mapping[str, Any]], digest: str, run_id: str, now: int) -> dict[str, int]:
     declarations = {x["field_id"]: x for x in ast["evidence"]}
     values: dict[str, int] = {}
     for claim in claims:
@@ -27,7 +27,7 @@ def _validated_evidence(ast: Mapping[str, Any], claims: Iterable[Mapping[str, An
         if type(field) is not str or field not in declarations: _reject("EVAL_EVIDENCE_BINDING", "claim does not identify a declared field")
         if field in values: _reject("EVAL_EVIDENCE_BINDING", "duplicate claim for evidence field")
         spec = declarations[field]
-        if claim.get("contract_digest") != digest or claim.get("source_id") != spec["source_id"] or claim.get("unit") != spec["unit"]:
+        if claim.get("contract_digest") != digest or claim.get("run_id") != run_id or claim.get("source_id") != spec["source_id"] or claim.get("unit") != spec["unit"]:
             _reject("EVAL_EVIDENCE_BINDING", "claim does not match contract, source, or unit binding")
         if claim.get("uncertainty_decimal") != "0": _reject("EVAL_EVIDENCE_UNCERTAINTY", "nat/exact evidence requires zero uncertainty")
         raw = claim.get("value_decimal")
@@ -59,9 +59,12 @@ def recalculate_execution_log(raw_log: bytes, verified_contract: VerifiedContrac
     ast = verified_contract.ast
     if ast.get("protocol") != "contracta" or ast.get("version") != 2: _reject("EVAL_CONTRACT", "unsupported AST")
     if type(now_unix) is not int or now_unix < 0: _reject("EVAL_EVIDENCE_FRESHNESS", "trusted time must be nonnegative")
-    values = _validated_evidence(ast, list(source_claims), verified_contract.digest, now_unix)
     import json
     rows = [json.loads(line) for line in raw_log.decode("ascii")[:-1].split("\n")]
+    if not rows: _reject("EVAL_LOG_BINDING", "execution log is empty")
+    run_id = rows[0]["run_id"]
+    if any(row["run_id"] != run_id for row in rows): _reject("EVAL_LOG_BINDING", "execution log contains multiple run identities")
+    values = _validated_evidence(ast, list(source_claims), verified_contract.digest, run_id, now_unix)
     results = []
     for index, row in enumerate(rows):
         verdict, clause = evaluate_first_match(ast, values)
