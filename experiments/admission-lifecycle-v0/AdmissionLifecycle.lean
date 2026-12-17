@@ -129,10 +129,16 @@ structure CanAttest (r : RunRecord) (a : AttestationChecks) : Prop where
   certificate : decisiveCertificateValid r
   attestationValid : a.valid = true
 
-def attest (r : RunRecord) (a : AttestationChecks) : RunRecord :=
-  if h : CanAttest r a then
+noncomputable def attest (r : RunRecord) (a : AttestationChecks) : RunRecord := by
+  classical
+  exact if h : CanAttest r a then
     { r with state := .attested, attestationVerified := true }
   else r
+
+theorem attest_when_can_attest (r : RunRecord) (a : AttestationChecks)
+    (h : CanAttest r a) : (attest r a).state = .attested := by
+  classical
+  simp [attest, h]
 
 theorem can_attest_requires_admission (r : RunRecord) (a : AttestationChecks)
     (h : CanAttest r a) : r.admitted = true :=
