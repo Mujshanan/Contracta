@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+from pathlib import Path
 from dataclasses import replace
 
 from cryptography.hazmat.primitives import serialization
@@ -396,3 +398,25 @@ def test_trust_policy_does_not_trust_forged_parse_result():
     forged = replace(parsed, canonical_bytes=b"forged")
     assert evaluate_signer_trust(forged, policy, "contract.verify") is TrustVerdict.REJECTED
     assert evaluate_signer_trust(None, policy, "contract.verify") is TrustVerdict.ABSTAIN
+
+
+
+def openssl_signed_document() -> tuple[str, dict[str, object]]:
+    fixture_path = Path(__file__).parent / "fixtures" / "spec001-ed25519-openssl.json"
+    vector = json.loads(fixture_path.read_text(encoding="utf-8"))
+    trailer = (
+        "¶0.0 trailer\n"
+        + "├── ¶0.1 hash := sha256:" + vector["canonical_sha256"] + "\n"
+        + "├── ¶0.2 sig := ed25519:" + vector["signature_hex"] + "\n"
+        + "├── ¶0.3 pub := ed25519:" + vector["public_key_hex"] + "\n"
+        + "└── ¶0.4 key := sha256:" + vector["key_fingerprint_sha256"] + "\n"
+    )
+    return BASE.replace("END CONTRACT", trailer + "END CONTRACT"), vector
+
+
+def test_openssl_generated_ed25519_fixture_verifies_against_python_reference():
+    source, vector = openssl_signed_document()
+    result = parse_contract(source)
+    assert result.ok
+    assert result.digest_sha256 == vector["canonical_sha256"]
+    assert verify_trailer_signature(result)
