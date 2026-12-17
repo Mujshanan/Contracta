@@ -99,7 +99,7 @@ The default rule is exactly:
 - Referenced fields must be declared in evidence.
 - The field and literal are compared as nonnegative integers in the declared unit; no implicit unit conversion occurs.
 - First true ordinary rule wins.
-- If an ordinary condition cannot be decided because valid evidence is missing or inconclusive, evaluation continues to the mandatory default and returns ABSTAIN. Missing or invalid source authentication is a protocol rejection before evaluation.
+- If an ordinary condition cannot be decided because valid evidence is missing or inconclusive, evaluation stops immediately and returns ABSTAIN attributed to that clause. It MUST NOT continue to a later rule that could PASS. Missing or invalid source authentication is a protocol rejection before evaluation.
 - The default rule must be last and cannot be changed to PASS or FAIL.
 
 ### 3.4 loop
