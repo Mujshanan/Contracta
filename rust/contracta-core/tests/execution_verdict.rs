@@ -11,7 +11,7 @@ fn fixture()->Value{serde_json::from_slice(&fs::read("../../fixtures/v2/golden/e
 fn enc(v:&Value)->Vec<u8>{serde_json::to_vec(v).unwrap()}
 fn bundle()->contracta_core::execution_sources::VerifiedEvidenceBundle{
  let x=fixture();
- verify_execution_provenance_with_sources_typed(&[enc(&x["valid_record"]),b"\\n".to_vec()].concat(),&enc(&x["valid_authorization"]),&enc(&x["valid_checkpoint"]),&vec![enc(&x["valid_attestation"])],
+ verify_execution_provenance_with_sources_typed(&[enc(&x["valid_record"]),b"\n".to_vec()].concat(),&enc(&x["valid_authorization"]),&enc(&x["valid_checkpoint"]),&vec![enc(&x["valid_attestation"])],
  x["trusted_authorizer_fingerprint"].as_str().unwrap(),x["trusted_checkpoint_fingerprint"].as_str().unwrap(),&["contracta.v2.evaluator.v1"],&x["trusted_source_policies"],x["now_unix"].as_i64().unwrap(),&[]).unwrap()
 }
 fn contract()->contracta_core::v2::VerifiedContract{
