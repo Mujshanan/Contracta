@@ -1,0 +1,11 @@
+use contracta_core::execution_provenance::verify_execution_provenance;
+use serde_json::Value;
+use std::fs;
+fn fixture(path:&str)->Value{serde_json::from_slice(&fs::read(path).unwrap()).unwrap()}
+fn log_bytes(rows:&[Value])->Vec<u8>{let mut b=Vec::new();for r in rows{b.extend(serde_json::to_vec(r).unwrap());b.push(b'\n');}b}
+fn auth_bytes(a:&Value)->Vec<u8>{serde_json::to_vec(a).unwrap()}
+fn run(a:&Value, f:&Value, lf:&Value, authorizer:&str, checkpoint:&str, allowed:&[&str])->Result<Value,contracta_core::execution_log::ExecutionLogError>{
+ verify_execution_provenance(&log_bytes(lf["valid_records"].as_array().unwrap()),&auth_bytes(a),&serde_json::to_vec(&lf["valid_checkpoint"]).unwrap(),authorizer,checkpoint,allowed)
+}
+#[test]fn rust_verifies_shared_two_key_provenance(){let f=fixture("../../fixtures/v2/golden/execution-provenance-vectors.json");let lf=fixture("../../fixtures/v2/golden/execution-checkpoint-vectors.json");let allowed:Vec<&str>=f["allowed_evaluator_versions"].as_array().unwrap().iter().map(|x|x.as_str().unwrap()).collect();let r=run(&f["valid_authorization"],&f,&lf,f["trusted_authorizer_fingerprint"].as_str().unwrap(),f["trusted_checkpoint_fingerprint"].as_str().unwrap(),&allowed).unwrap();assert_eq!(r["record_count"],3);assert_ne!(r["authorizer_fingerprint"],r["checkpoint_signer_fingerprint"]);}
+#[test]fn rust_consumes_shared_provenance_negative_vectors(){let f=fixture("../../fixtures/v2/golden/execution-provenance-vectors.json");let lf=fixture("../../fixtures/v2/golden/execution-checkpoint-vectors.json");for v in f["negative_vectors"].as_array().unwrap(){let mut a=f["valid_authorization"].clone();let mut ap=f["trusted_authorizer_fingerprint"].as_str().unwrap().to_string();let mut cp=f["trusted_checkpoint_fingerprint"].as_str().unwrap().to_string();let mut allow=vec!["contracta.v2.evaluator.v1"];match v["operation"].as_str().unwrap(){"tamper_authorization_signature"=>a["signature"]=Value::String("0".repeat(128)),"wrong_authorizer_trust_pin"=>ap=format!("sha256:{}","9".repeat(64)),"disallowed_evaluator"=>allow=vec!["contracta.v2.evaluator.v9"],"checkpoint_trust_collides_with_authorizer"=>cp=ap.clone(),x=>panic!("unknown op {x}")}let e=run(&a,&f,&lf,&ap,&cp,&allow).unwrap_err();assert_eq!(e.code,v["expected_code"].as_str().unwrap(),"{}",v["id"]);}}
