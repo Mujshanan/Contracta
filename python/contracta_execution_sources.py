@@ -1,6 +1,6 @@
 """Signed source-attestation and evidence-bundle verification for Contracta v2."""
 from __future__ import annotations
-import hashlib, json, re
+import hashlib, json, re, copy
 from typing import Any, Iterable, Mapping
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -80,7 +80,7 @@ class VerifiedEvidenceBundle(Mapping[str, Any]):
         self._data = dict(data)
 
     def __getitem__(self, key: str) -> Any:
-        return self._data[key]
+        return copy.deepcopy(self._data[key])
 
     def __iter__(self):
         return iter(self._data)
