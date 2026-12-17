@@ -127,8 +127,8 @@ pub fn parse_contract_body(raw: &[u8]) -> Result<Value> {
     let mut evidence_ids = BTreeSet::new();
     for line in evs {
         let parts: Vec<&str> = line.split(' ').collect();
-        if parts.len()!=15 || parts[0]!="field:" || parts[2]!="type:" || parts[3]!="nat" || parts[4]!="unit:" ||
-           parts[6]!="lower:" || parts[8]!="upper:" || parts[10]!="source:" || parts[12]!="freshness_ms:" || parts[14]!="uncertainty:exact" {
+        if parts.len()!=16 || parts[0]!="field:" || parts[2]!="type:" || parts[3]!="nat" || parts[4]!="unit:" ||
+           parts[6]!="lower:" || parts[8]!="upper:" || parts[10]!="source:" || parts[12]!="freshness_ms:" || parts[14]!="uncertainty:" || parts[15]!="exact" {
             return Err(V2Error::new("GRAMMAR", "invalid evidence declaration"));
         }
         let (id, unit, source)=(parts[1],parts[5],parts[11]);
