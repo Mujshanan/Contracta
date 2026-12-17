@@ -61,7 +61,7 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
  let future=policy["future_skew_seconds"].as_i64().filter(|x|*x>=0)
   .ok_or_else(||ExecutionLogError{code:"SOURCE_POLICY",message:"future_skew_seconds must be a nonnegative signed-64-bit integer".into()})?;
  let age=now.checked_sub(measured).ok_or_else(||ExecutionLogError{code:"SOURCE_TIME",message:"measurement age calculation overflowed".into()})?;
- if age < -future || age > max{return reject("SOURCE_FRESHNESS","measurement is outside configured freshness window");}
+ if (age < 0 && age.unsigned_abs() > future as u64) || age > max{return reject("SOURCE_FRESHNESS","measurement is outside configured freshness window");}
  let digest=format!("sha256:{:x}",Sha256::digest([DOMAIN,&canonical(&Value::Object(payload))?].concat()));
  Ok(serde_json::json!({"attestation_digest":digest,"source_id":get(&o,"source_id")?,"run_id":get(&o,"run_id")?,"contract_digest":get(&o,"contract_digest")?,"evidence_id":get(&o,"evidence_id")?,"quantity":get(&o,"quantity")?,"unit":get(&o,"unit")?,"value_decimal":get(&o,"value_decimal")?,"uncertainty_decimal":get(&o,"uncertainty_decimal")?,"measured_at_unix":measured,"calibration_digest":get(&o,"calibration_digest")?,"nonce":nonce}))
 }
