@@ -1,0 +1,48 @@
+{
+  "profile": "contracta.v2.rejection-vectors",
+  "version": 1,
+  "source_fixture": "minimal.contracta",
+  "vectors": [
+    {
+      "id": "duplicate_clause_number",
+      "operation": "replace",
+      "from": "2 clause: default",
+      "to": "1 clause: default",
+      "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "skipped_clause_number",
+      "operation": "replace",
+      "from": "2 clause: default",
+      "to": "3 clause: default",
+      "expected_code": "GRAMMAR_SEQUENCE"
+    },
+    {
+      "id": "missing_default",
+      "operation": "remove",
+      "from": "2 clause: default verdict: ABSTAIN when: default\n",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "negative_evidence_bound",
+      "operation": "replace",
+      "from": "lower: 0 upper: 1000000",
+      "to": "lower: -1 upper: 1000000",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "nonfinal_default",
+      "operation": "replace",
+      "from": "1 clause: pass_small verdict: PASS when: curr_norm <= 100\n2 clause: default verdict: ABSTAIN when: default",
+      "to": "1 clause: default verdict: ABSTAIN when: default\n2 clause: pass_small verdict: PASS when: curr_norm <= 100",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "undeclared_evidence_reference",
+      "operation": "replace",
+      "from": "curr_norm <= 100",
+      "to": "missing <= 100",
+      "expected_code": "STATIC_VALIDATION"
+    }
+  ]
+}
