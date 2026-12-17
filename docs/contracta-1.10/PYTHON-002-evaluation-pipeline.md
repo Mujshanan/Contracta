@@ -35,4 +35,4 @@ Run:
 PYTHONPATH=src:python python -m unittest discover -s python/tests -p "test_*.py" -v
 ```
 
-Passing these tests establishes only the tested behavior of this Python draft. It is not a conformance or security certification.
+Latest recorded CI run: [run 50036945118](https://github.com/Mujshanan/Contracta/actions/runs/50036945118) — 42 tests passed. This establishes only the tested behavior of this Python draft. It is not a conformance or security certification.
