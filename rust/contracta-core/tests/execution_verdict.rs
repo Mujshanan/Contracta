@@ -87,7 +87,7 @@ fn rust_positive_signed_provenance_recalculates_pass_fail_and_abstain(){
    "step_index":0,"previous_closure_digest":GENESIS});
   let closure=format!("sha256:{:x}",Sha256::digest([DOMAIN,canonical(&record).as_slice()].concat()));
   record["closure_digest"]=Value::String(closure.clone());
-  let mut raw_log=canonical(&record);raw_log.push(b'\\n');
+  let mut raw_log=canonical(&record);raw_log.push(b'\n');
   let mut authorization=json!({"protocol_version":"contracta.v2.run-authorization.v1",
    "authorization_id":format!("auth_{case}"),"run_id":run_id,"contract_digest":contract.digest,
    "evaluator_semantic_version":"contracta.v2.evaluator.v1","evidence_digest":evidence_digest,
