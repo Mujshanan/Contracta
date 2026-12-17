@@ -42,7 +42,7 @@ def verify_source_attestation(
         if type(a[k]) is not str or not DIGEST.fullmatch(a[k]): _reject("SOURCE_SCHEMA",f"{k} must be a canonical SHA-256 digest")
     for k in ("value_decimal","uncertainty_decimal"):
         if type(a[k]) is not str or not DECIMAL.fullmatch(a[k]): _reject("SOURCE_SCHEMA",f"{k} must be a canonical nonnegative decimal string")
-    if type(a["measured_at_unix"]) is not int or a["measured_at_unix"]<0: _reject("SOURCE_SCHEMA","measured_at_unix must be a nonnegative integer")
+    if type(a["measured_at_unix"]) is not int or not 0<=a["measured_at_unix"]<=(1<<63)-1: _reject("SOURCE_SCHEMA","measured_at_unix must be a nonnegative signed-64-bit integer")
     if type(a["public_key"]) is not str or not HEX_KEY.fullmatch(a["public_key"]): _reject("SOURCE_SCHEMA","public_key must be 32-byte lowercase hex")
     if type(a["signature"]) is not str or not HEX_SIG.fullmatch(a["signature"]): _reject("SOURCE_SCHEMA","signature must be 64-byte lowercase hex")
     if a["run_id"]!=run_id or a["contract_digest"]!=contract_digest: _reject("SOURCE_BINDING","source attestation belongs to another run or contract")
@@ -60,8 +60,14 @@ def verify_source_attestation(
     if a["calibration_digest"] not in source_policy.get("allowed_calibration_digests",[]): _reject("SOURCE_CALIBRATION","calibration reference is not trusted by source policy")
     if a["nonce"]!=source_policy.get("expected_nonce"): _reject("SOURCE_REPLAY","attestation nonce does not match the externally issued challenge")
     if a["nonce"] in set(consumed_nonces): _reject("SOURCE_REPLAY","attestation nonce was already consumed")
+    max_age=source_policy.get("max_age_seconds")
+    future_skew=source_policy.get("future_skew_seconds")
+    if type(max_age) is not int or not 0<=max_age<=(1<<63)-1:
+        _reject("SOURCE_POLICY","max_age_seconds must be a nonnegative signed-64-bit integer")
+    if type(future_skew) is not int or not 0<=future_skew<=(1<<63)-1:
+        _reject("SOURCE_POLICY","future_skew_seconds must be a nonnegative signed-64-bit integer")
     age=now_unix-a["measured_at_unix"]
-    if age < -source_policy.get("future_skew_seconds",0) or age > source_policy.get("max_age_seconds",-1):
+    if age < -future_skew or age > max_age:
         _reject("SOURCE_FRESHNESS","measurement is outside the externally configured freshness window")
     digest="sha256:"+hashlib.sha256(DOMAIN+_canonical(signed)).hexdigest()
     return {"attestation_digest":digest,"source_id":a["source_id"],"run_id":a["run_id"],"contract_digest":a["contract_digest"],"evidence_id":a["evidence_id"],
