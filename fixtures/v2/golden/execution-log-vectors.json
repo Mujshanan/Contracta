@@ -1,0 +1,77 @@
+{
+  "profile": "contracta.v2.execution-log-v1-fixtures",
+  "hash_domain": "contracta.v2.execution-record.v1:",
+  "genesis_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "valid_records": [
+    {
+      "protocol_version": "contracta.v2.execution-log.v1",
+      "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+      "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "run_id": "run_demo_001",
+      "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "source_attestations": [
+        "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "selected_clause": "pass_small",
+      "verdict": "PASS",
+      "assurance_grade": "SOURCE_ATTESTED",
+      "step_index": 0,
+      "previous_closure_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "closure_digest": "sha256:0478b31b3b5aadf74ef846de1d25b72ef792403a6b4fbdc249615d1f3d2b4309"
+    },
+    {
+      "protocol_version": "contracta.v2.execution-log.v1",
+      "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+      "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "run_id": "run_demo_001",
+      "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "source_attestations": [
+        "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "selected_clause": "pass_small",
+      "verdict": "PASS",
+      "assurance_grade": "SOURCE_ATTESTED",
+      "step_index": 1,
+      "previous_closure_digest": "sha256:0478b31b3b5aadf74ef846de1d25b72ef792403a6b4fbdc249615d1f3d2b4309",
+      "closure_digest": "sha256:fd7476bee06fe75024663d5a2db5a637b95ddf85a273c047323f6198e31ea1c2"
+    },
+    {
+      "protocol_version": "contracta.v2.execution-log.v1",
+      "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+      "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "run_id": "run_demo_001",
+      "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "source_attestations": [
+        "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "selected_clause": "pass_small",
+      "verdict": "PASS",
+      "assurance_grade": "SOURCE_ATTESTED",
+      "step_index": 2,
+      "previous_closure_digest": "sha256:fd7476bee06fe75024663d5a2db5a637b95ddf85a273c047323f6198e31ea1c2",
+      "closure_digest": "sha256:5febf6a1e2ab2708491bfb5f25d619b0c319b5efe040d45ee6691352c8f29400"
+    }
+  ],
+  "negative_vectors": [
+    {
+      "id": "reordered_records",
+      "operation": "reverse",
+      "expected_code": "LOG_SEQUENCE"
+    },
+    {
+      "id": "altered_sequence_number",
+      "operation": "set_step_index_1_to_7",
+      "expected_code": "LOG_SEQUENCE"
+    },
+    {
+      "id": "altered_previous_link",
+      "operation": "alter_previous_link",
+      "expected_code": "LOG_CHAIN"
+    },
+    {
+      "id": "altered_closure_digest",
+      "operation": "alter_closure_digest",
+      "expected_code": "LOG_DIGEST"
+    }
+  ]
+}
