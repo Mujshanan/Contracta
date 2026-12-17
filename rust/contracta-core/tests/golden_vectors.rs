@@ -172,3 +172,110 @@ fn rust_v2_parser_consumes_same_shared_rejection_vectors_as_python() {
         assert_eq!(error.code, vector["expected_code"].as_str().unwrap(), "{id}: {error}");
     }
 }
+
+
+#[test]
+fn rust_v2_verifies_shared_signed_contract_manifest_and_external_trust_pin() {
+    use std::collections::BTreeMap;
+    let root = "../../fixtures/v2/golden";
+    let source = fs::read(format!("{root}/minimal.contracta")).unwrap();
+    let manifest = fs::read(format!("{root}/minimal.manifest.json")).unwrap();
+    let vectors: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/golden-vectors.json")).unwrap()
+    ).unwrap();
+    let pin = vectors["trust_pin"].as_str().unwrap();
+
+    let verified = contracta_core::v2::verify_signed_contract(
+        &source, &manifest, pin, None
+    ).expect("Rust must verify the shared Ed25519-signed v2 fixture");
+    assert_eq!(verified.digest, vectors["contract_digest"].as_str().unwrap());
+    assert_eq!(verified.manifest_digest, vectors["manifest_digest"].as_str().unwrap());
+    assert_eq!(verified.fingerprint, pin);
+    assert_eq!(
+        verified.canonical_bytes(),
+        fs::read(format!("{root}/minimal.canonical-ast.json")).unwrap()
+    );
+    assert_eq!(
+        contracta_core::v2::core_digest(&verified.ast().unwrap()).unwrap(),
+        vectors["contract_core_digest"].as_str().unwrap()
+    );
+
+    let mut artifacts = BTreeMap::new();
+    for key in [
+        "proof_artifact_digest", "reference_data_digest",
+        "exam_spec_digest", "mandatory_profile_digest",
+    ] {
+        let filename = match key {
+            "proof_artifact_digest" => "proof-placeholder.txt",
+            "reference_data_digest" => "reference-placeholder.json",
+            "exam_spec_digest" => "exam-spec-placeholder.json",
+            "mandatory_profile_digest" => "mandatory-profile-placeholder.json",
+            _ => unreachable!(),
+        };
+        artifacts.insert(key.to_string(), fs::read(format!("{root}/{filename}")).unwrap());
+    }
+    contracta_core::v2::verify_signed_contract(
+        &source, &manifest, pin, Some(&artifacts)
+    ).expect("all four manifest artifacts must verify");
+
+    let mut bad_artifacts = artifacts.clone();
+    bad_artifacts.get_mut("proof_artifact_digest").unwrap().push(b'!');
+    let error = contracta_core::v2::verify_signed_contract(
+        &source, &manifest, pin, Some(&bad_artifacts)
+    ).unwrap_err();
+    assert_eq!(error.code, "DIGEST_MISMATCH");
+
+    let error = contracta_core::v2::verify_signed_contract(
+        &source, &manifest, "sha256:0000000000000000000000000000000000000000000000000000000000000000", None
+    ).unwrap_err();
+    assert_eq!(error.code, "FINGERPRINT_MISMATCH");
+
+    let changed_manifest = manifest.iter().copied().collect::<Vec<_>>()
+        .windows(16).position(|w| w == b"fixture_generator").unwrap();
+    let mut mutated_manifest = manifest.clone();
+    mutated_manifest[changed_manifest..changed_manifest + 16].copy_from_slice(b"other_generator");
+    let error = contracta_core::v2::verify_signed_contract(
+        &source, &mutated_manifest, pin, None
+    ).unwrap_err();
+    assert_eq!(error.code, "DIGEST_MISMATCH");
+}
+
+#[test]
+fn rust_v2_signed_contract_rejects_signature_and_trailer_mutations() {
+    let root = "../../fixtures/v2/golden";
+    let source = fs::read(format!("{root}/minimal.contracta")).unwrap();
+    let manifest = fs::read(format!("{root}/minimal.manifest.json")).unwrap();
+    let vectors: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/golden-vectors.json")).unwrap()
+    ).unwrap();
+    let pin = vectors["trust_pin"].as_str().unwrap();
+
+    let mut bad_signature = source.clone();
+    let sig_marker = b"sig: ed25519:";
+    let pos = bad_signature.windows(sig_marker.len()).position(|w| w == sig_marker).unwrap()
+        + sig_marker.len();
+    bad_signature[pos] = if bad_signature[pos] == b'0' { b'1' } else { b'0' };
+    let error = contracta_core::v2::verify_signed_contract(
+        &bad_signature, &manifest, pin, None
+    ).unwrap_err();
+    assert_eq!(error.code, "SIGNATURE_INVALID");
+
+    let mut bad_hash = source.clone();
+    let hash_marker = b"hash: sha256:";
+    let pos = bad_hash.windows(hash_marker.len()).position(|w| w == hash_marker).unwrap()
+        + hash_marker.len();
+    bad_hash[pos] = if bad_hash[pos] == b'0' { b'1' } else { b'0' };
+    let error = contracta_core::v2::verify_signed_contract(
+        &bad_hash, &manifest, pin, None
+    ).unwrap_err();
+    assert_eq!(error.code, "DIGEST_MISMATCH");
+
+    let mut duplicate_trailer = source.clone();
+    duplicate_trailer.extend_from_slice(b"hash: sha256:");
+    duplicate_trailer.extend_from_slice(&vec![b'0'; 64]);
+    duplicate_trailer.push(b'\n');
+    let error = contracta_core::v2::verify_signed_contract(
+        &duplicate_trailer, &manifest, pin, None
+    ).unwrap_err();
+    assert_eq!(error.code, "TRAILER_SHAPE");
+}
