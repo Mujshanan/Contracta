@@ -19,7 +19,7 @@ fn contract()->contracta_core::v2::VerifiedContract{
 }
 fn log(d:&str)->Vec<u8>{
  let mut r=serde_json::json!({"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":d,"run_id":"run_eval_001","evidence_digest":"sha256:1111111111111111111111111111111111111111111111111111111111111111","source_attestations":[],"selected_clause":"pass_small","verdict":"PASS","assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS});
- let mut b=DOMAIN.to_vec();b.extend_from_slice(&serde_json::to_vec(&r).unwrap());r["closure_digest"]=Value::String(format!("sha256:{:x}",Sha256::digest(b)));let mut out=serde_json::to_vec(&r).unwrap();out.push(b'\\n');out
+ let mut b=DOMAIN.to_vec();b.extend_from_slice(&serde_json::to_vec(&r).unwrap());r["closure_digest"]=Value::String(format!("sha256:{:x}",Sha256::digest(b)));let mut out=serde_json::to_vec(&r).unwrap();out.push(b'\n');out
 }
 #[test]fn typed_bundle_rejected_when_run_contract_or_evidence_binding_differs(){
  let c=contract();let e=bundle();let err=recalculate_execution_log(&log(&c.digest),&c,&e,1797508800,"contracta.v2.evaluator.v1").unwrap_err();assert_eq!(err.code,"EVAL_EVIDENCE_BINDING");
