@@ -146,7 +146,7 @@ fn run(request: Request, config: &TrustConfig) -> Result<Value, (String, String)
     }))
 }
 
-fn response(input: &[u8], config: &TrustConfig) -> Value {
+fn response(input: &[u8], config: &TrustConfig, allow_challenge_issuance: bool) -> Value {
     if input.len() > MAX_REQUEST_BYTES {
         return json!({"ok": false, "code": "REQUEST_LIMIT", "message": "request exceeds 8 MiB"});
     }
@@ -155,6 +155,9 @@ fn response(input: &[u8], config: &TrustConfig) -> Value {
         Err(e) => return json!({"ok": false, "code": "REQUEST_SCHEMA", "message": e.to_string()}),
     };
     if value.get("operation").and_then(Value::as_str) == Some("issue_challenge") {
+        if !allow_challenge_issuance {
+            return json!({"ok": false, "code": "IPC_REQUIRED", "message": "challenge issuance is available only through the authenticated service socket"});
+        }
         let challenge: ChallengeRequest = match serde_json::from_value(value) {
             Ok(request) => request,
             Err(e) => return json!({"ok": false, "code": "REQUEST_SCHEMA", "message": e.to_string()}),
@@ -283,7 +286,7 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
             let mut input = Vec::new();
             let read_result = (&mut stream).take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input);
             let output = match read_result {
-                Ok(_) => response(&input, &config),
+                Ok(_) => response(&input, &config, true),
                 Err(e) => json!({"ok":false,"code":"REQUEST_IO","message":e.to_string()}),
             };
             let _ = serde_json::to_writer(&mut stream, &output);
@@ -332,7 +335,7 @@ fn main() {
             let mut input = Vec::new();
             io::stdin().take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input)
                 .map_err(|e| ("REQUEST_IO".into(), e.to_string()))?;
-            let output = response(&input, &config);
+            let output = response(&input, &config, false);
             let mut stdout = io::BufWriter::new(io::stdout().lock());
             serde_json::to_writer(&mut stdout, &output).map_err(|e| ("RESPONSE".into(), e.to_string()))?;
             stdout.write_all(b"\n").map_err(|e| ("RESPONSE".into(), e.to_string()))?;
