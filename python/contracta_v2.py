@@ -41,7 +41,7 @@ def reject(code: str, message: str) -> None:
 
 
 def ident(value: str, field: str) -> str:
-    if not IDENT.fullmatch(value):
+    if type(value) is not str or not IDENT.fullmatch(value):
         reject("LEXICAL_IDENTIFIER", f"invalid {field} identifier")
     return value
 
@@ -130,11 +130,11 @@ def parse_manifest(raw: bytes) -> dict[str, Any]:
                 reject("GRAMMAR_DUPLICATE", f"duplicate manifest key {k}")
             out[k] = v
         return out
-    def no_float(_):
-        reject("LEXICAL_FORBIDDEN", "floating-point values are forbidden")
+    def no_number(_):
+        reject("LEXICAL_FORBIDDEN", "numeric JSON values are not permitted in the manifest")
     try:
-        obj = json.loads(text, object_pairs_hook=pairs, parse_float=no_float,
-                         parse_constant=no_float)
+        obj = json.loads(text, object_pairs_hook=pairs, parse_float=no_number,
+                         parse_int=no_number, parse_constant=no_number)
     except ContractaV2Error:
         raise
     except (json.JSONDecodeError, TypeError) as exc:
