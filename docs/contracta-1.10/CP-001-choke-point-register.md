@@ -11,11 +11,11 @@
 | CP-02 | Source/AST identity and trailer boundary | Signature may bind different bytes than verifier expects | Freeze source-body boundary, source digest, AST digest, signature bytes | OPEN |
 | CP-03 | Key authorization | Self-signed substituted key may be mistaken for trusted signer | External fingerprint/key policy and negative substitution vectors | SPECIFIED; TESTS OPEN |
 | CP-04 | Evidence provenance | Caller can forge docs/freshness gates | Verifier-produced attestations bound to evidence and policy digest | SEPARATE SCHEMA DRAFT PUBLISHED; CRYPTOGRAPHIC BINDING AND TESTS OPEN |
-| CP-05 | Preconditions and denominator safety | Division by zero or inconsistent guard order | Explicit precondition AST and shared evaluation order | SPECIFIED; FIXTURES OPEN |
-| CP-06 | Derived mathematical bounds | Valid evidence can abstain before a hard policy failure | Prove declared derived intervals contain all results over primitive domains | SPECIFIED; RANGE ANALYZER OPEN |
-| CP-07 | Exact arithmetic | Python/Rust/Lean disagreement or overflow | Shared rational semantics and arithmetic vectors | SPECIFIED; IMPLEMENTATION OPEN |
-| CP-08 | First-match semantics | Rule reordering changes verdict | Ordered rule AST and conflict vectors | SPECIFIED; IMPLEMENTATION OPEN |
-| CP-09 | Resource limits | Denial of service or inconsistent termination | Enforce common static/runtime budgets | SPECIFIED; TESTS OPEN |
+| CP-05 | Preconditions and denominator safety | Division by zero or inconsistent guard order | Explicit precondition AST and shared evaluation order | SPECIFIED; PYTHON ORDERED EVALUATION STARTED; FIXTURES OPEN |
+| CP-06 | Derived mathematical bounds | Valid evidence can abstain before a hard policy failure | Prove declared derived intervals contain all results over primitive domains | PYTHON RUNTIME RANGE CHECK STARTED; STATIC RANGE ANALYZER OPEN |
+| CP-07 | Exact arithmetic | Python/Rust/Lean disagreement or overflow | Shared rational semantics and arithmetic vectors | PYTHON EXACT EXPRESSION EVALUATION STARTED; SHARED VECTORS OPEN |
+| CP-08 | First-match semantics | Rule reordering changes verdict | Ordered rule AST and conflict vectors | PYTHON FIRST-MATCH EVALUATION STARTED; CONFLICT VECTORS OPEN |
+| CP-09 | Resource limits | Denial of service or inconsistent termination | Enforce common static/runtime budgets | PYTHON STATIC EXPRESSION COST AND VALUE BIT CHECKS STARTED; RUNTIME METERING OPEN |
 | CP-10 | Execution-record identity | Verdict detached from contract/evidence/evaluator | Final CTIS record and closure wire schema | OPEN |
 
 ## 2. P1 — Cross-language and formal assurance
