@@ -91,6 +91,7 @@ pub fn verify_execution_provenance_with_sources(
  trusted_authorizer:&str,trusted_checkpoint:&str,allowed_evaluators:&[&str],
  source_policies:&Value,now_unix:i64,consumed_nonces:&[String],
 )->Result<Value,ExecutionLogError>{
+ if now_unix < 0 { return reject("SOURCE_TIME","now_unix must be nonnegative"); }
  let base=verify_execution_provenance(raw_log,authorization_raw,checkpoint_raw,trusted_authorizer,trusted_checkpoint,allowed_evaluators)?;
  let policies=source_policies.as_array().ok_or_else(||ExecutionLogError{code:"SOURCE_POLICY",message:"source policies must be an array".into()})?;
  if policies.is_empty(){return reject("SOURCE_POLICY","at least one trusted source policy is required");}
