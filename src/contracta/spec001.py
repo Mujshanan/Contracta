@@ -126,6 +126,7 @@ def parse_contract(source: str) -> ParseResult:
     previous_text = ""
     trailer_values: dict[str, str] = {}
     trailer_seen = False
+    connector_stack: dict[int, tuple[int, ...]] = {}
 
     for line_number, raw in enumerate(source.splitlines(keepends=True), 1):
         line = raw.rstrip("\r\n")
@@ -221,6 +222,31 @@ def parse_contract(source: str) -> ParseResult:
                         f"Connector depth {connector_depth}; expected {expected_depth}",
                         line_number, 1, offset,
                     ))
+                parent_prefix = path[:-1]
+                parent_node = connector_stack.get(connector_depth - 1)
+                parent_matches = (
+                    parent_node is not None
+                    and (
+                        parent_node[:len(parent_prefix)] == parent_prefix
+                        if connector_depth == 1
+                        else parent_node == parent_prefix
+                    )
+                )
+                if not parent_matches:
+                    diagnostics.append(_diag(
+                        "TREE_MISMATCH",
+                        f"Connector parent does not match path parent {parent_prefix}",
+                        line_number, 1, offset,
+                    ))
+                connector_stack[connector_depth] = path
+                for deeper in [level for level in connector_stack if level > connector_depth]:
+                    del connector_stack[deeper]
+            else:
+                if len(path) == 2:
+                    connector_stack.clear()
+                    connector_stack[0] = path
+                else:
+                    connector_stack[len(path) - 1] = path
 
             if path in seen:
                 diagnostics.append(_diag(
@@ -276,6 +302,12 @@ def parse_contract(source: str) -> ParseResult:
             ))
 
         offset += len(raw.encode("utf-8"))
+
+    if not ended and previous_index is not None and _lexical_state(previous_text)[0]:
+        diagnostics.append(_diag(
+            "CONTINUATION_ERROR", "Open expression at end of input",
+            max(1, len(source.splitlines()) + 1), 1, offset,
+        ))
 
     if started != ended:
         diagnostics.append(_diag(
