@@ -417,6 +417,10 @@ class ContractaV2ParserTests(unittest.TestCase):
         generated_signatures = [120 + (next_u32() % 17) for _ in range(12)]
         self.assertEqual(vectors["document_lengths"], generated_documents)
         self.assertEqual(vectors["signature_hex_lengths"], generated_signatures)
+        generated_bad_chars = [
+            "ghijklmnopqrstuvwxyz"[next_u32() % 20] for _ in range(8)
+        ]
+        self.assertEqual(vectors["manifest_digest_bad_chars"], generated_bad_chars)
 
         for length in vectors["document_lengths"]:
             with self.subTest(document_length=length):
@@ -436,6 +440,17 @@ class ContractaV2ParserTests(unittest.TestCase):
                 with self.assertRaises(ContractaV2Error) as ctx:
                     verify_signed_contract(mutated, self.manifest, self.pin)
                 self.assertEqual(ctx.exception.code, expected_code)
+
+        for bad_char in vectors["manifest_digest_bad_chars"]:
+            with self.subTest(manifest_digest_bad_char=bad_char):
+                manifest_text = self.manifest.decode("ascii")
+                digest_start = manifest_text.index("sha256:") + len("sha256:")
+                mutated_manifest = (
+                    manifest_text[:digest_start] + bad_char + manifest_text[digest_start + 1:]
+                ).encode("ascii")
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(self.source, mutated_manifest, self.pin)
+                self.assertEqual(ctx.exception.code, "STATIC_VALIDATION")
 
 
 if __name__ == "__main__":
