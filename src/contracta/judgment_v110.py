@@ -202,9 +202,9 @@ def _expr_type(expr: Any, env: Mapping[str, str], depth: int = 0, count: list[in
     types = [_expr_type(a, env, depth + 1, count) for a in args]
     numeric = {"Int", "Rational"}
     if op in {"sum", "count", "max_of"}:
-        if op == "sum" or op == "max_of":
+        if types[0] != "Array<Int>":
             raise ContractaError(f"{op.upper()}_REQUIRES_ARRAY_REF")
-        raise ContractaError(f"{op.upper()}_REQUIRES_ARRAY_REF")
+        return "Int"
     if op == "abs":
         if types[0] not in numeric:
             raise ContractaError("TYPE_ERROR:abs")
@@ -238,8 +238,9 @@ def validate_ast(ast: Any) -> dict[str, Any]:
     _keys(ast["loop"], {"max_steps", "continue_on"}, where="loop")
     if ast["loop"] != {"max_steps": 1, "continue_on": "NONE"}:
         raise ContractaError("UNSUPPORTED_LOOP_POLICY")
-    if not all(isinstance(ast[k], list) for k in ("evidence", "rules", "guarantees",
-                                                   "definitions")):
+    if not isinstance(ast["definitions"], dict) or not all(
+        isinstance(ast[k], list) for k in ("evidence", "rules", "guarantees")
+    ):
         raise ContractaError("BAD_SECTION_CONTAINER")
     _identifier(ast["identity"]["contract_id"], "contract_id")
 
@@ -411,6 +412,9 @@ def evaluate_expression(expr: Mapping[str, Any], values: Mapping[str, Any]) -> A
     if op == "clamp":
         if args[1] > args[2]: raise ContractaError("INVALID_CLAMP_BOUNDS")
         return min(max(args[0], args[1]), args[2])
-    if op == "ratio": return Fraction(args[0], args[1])
-    if op == "percent": return Fraction(args[0] * 100, args[1])
-    raise ContractaError(f"ARRAY_OPERATOR_REQUIRES_RUNTIME_ARRAY:{op}")
+    if op == "ratio": return Fraction(args[0]) / Fraction(args[1])
+    if op == "percent": return Fraction(args[0]) * 100 / Fraction(args[1])
+    if op == "sum": return sum(args[0])
+    if op == "count": return len(args[0])
+    if op == "max_of": return max(args[0]) if args[0] else 0
+    raise ContractaError(f"UNKNOWN_OPERATOR:{op}")
