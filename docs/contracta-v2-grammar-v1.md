@@ -2,7 +2,7 @@
 
 **Status:** Foundational grammar candidate; not yet normative until reviewed and accepted.  
 **Encoding profile:** ASCII, LF, one final LF.  
-**Limits:** 65,536 total bytes; 100 bytes per line; 256 clauses total; 64 clauses per section.
+**Limits:** 65,536 total bytes; 384 bytes per line; 256 clauses total; 64 clauses per section.
 
 This document freezes the first implementable surface. It deliberately supports a small typed language. Extensions require a new grammar version; parsers must not accept unknown productions.
 
