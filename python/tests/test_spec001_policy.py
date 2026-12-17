@@ -86,6 +86,7 @@ def verify(raw, high=None, root=ROOT_PUBLIC):
         raw,
         pinned_root_public_key_hex=root,
         highest_accepted_sequence=high,
+        expected_policy_id="production",
     )
 
 
@@ -169,6 +170,7 @@ def test_authenticated_policy_authorizes_only_after_atomic_persistence():
         envelope(),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
+        expected_policy_id="production",
         required_scope="contract.verify",
         persist_sequence=persist,
     )
@@ -207,6 +209,7 @@ def test_persistence_exception_abstains():
         envelope(),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
+        expected_policy_id="production",
         required_scope="contract.verify",
         persist_sequence=fail,
     )
@@ -221,6 +224,7 @@ def test_invalid_parse_abstains_before_policy_persistence():
         envelope(),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
+        expected_policy_id="production",
         required_scope="contract.verify",
         persist_sequence=lambda *args: calls.append(args) or True,
     )
@@ -240,6 +244,7 @@ def test_authenticated_authorization_uses_reopened_sqlite_state(tmp_path):
         envelope(1),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
+        expected_policy_id="production",
         required_scope="contract.verify",
         persist_sequence=store.persist_sequence,
     )
@@ -257,6 +262,7 @@ def test_authenticated_authorization_uses_reopened_sqlite_state(tmp_path):
         envelope(2),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=stored_sequence,
+        expected_policy_id="production",
         required_scope="contract.verify",
         persist_sequence=restarted_store.persist_sequence,
     )
@@ -278,6 +284,7 @@ def test_authenticated_authorization_rejects_stale_database_sequence(tmp_path):
         envelope(2),
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
+        expected_policy_id="production",
         required_scope="contract.verify",
         persist_sequence=store.persist_sequence,
     )
