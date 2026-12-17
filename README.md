@@ -4,25 +4,27 @@
 
 It targets ML and numerical-computing workflows in which an operator, update rule, or iterative solver is claimed to be contractive on a declared domain.
 
-## Initial scope
+## Architecture
 
-- Metric spaces and admissible domains.
-- Deterministic and learned operators.
-- Global and domain-restricted contraction claims.
-- Invariant-domain obligations.
-- Fixed-point iteration specifications.
-- Explicit verification methods and fail-closed verdicts.
+Contracta has two layers:
 
-The first milestone is a language specification and Python reference tooling. Lean may later serve as a formal proof backend for selected obligations. Rust is not a prerequisite.
+1. **Contracta DSL:** high-level spaces, domains, operators, contraction claims, invariants, and iteration specifications.
+2. **Contracta Core v1:** a restricted, deterministic contract/evidence IR shared across Lean 4, Rust (`contracta-core`), and Python (`contracta`).
+
+The Core v1 wire contract is specified in [CONTRACTA_V1_SPEC.md](CONTRACTA_V1_SPEC.md). Machine-readable schemas live in [schemas/](schemas/), with shared semantic vectors in [fixtures/v1/](fixtures/v1/).
 
 ## Assurance outcomes
 
 - **PASS:** every required obligation has adequate evidence at the declared assurance level.
 - **FAIL:** a required obligation is demonstrably violated.
 - **ABSTAIN:** evidence is missing, inconclusive, unsupported, or numerically unreliable.
+- **OUT_OF_ENVELOPE:** evidence lies outside the trusted operating envelope.
+- **INVALID_EVIDENCE:** evidence or its structure is invalid.
 
 A finite numerical experiment is not a proof of a universal contraction claim. Empirical evidence must never be promoted to certified proof.
 
-## Project status
+## Development status
 
-Pre-alpha. The v0.1 syntax and semantics are proposed, not stable. See [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), and the [fixed-point example](examples/fixed_point.contracta).
+Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement; they are not yet backed by complete Rust, Lean, or Python evaluators. The higher-level DSL syntax is also still evolving.
+
+See [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), and the [fixed-point example](examples/fixed_point.contracta).
