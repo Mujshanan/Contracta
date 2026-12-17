@@ -10,7 +10,9 @@ on:
   pull_request:
     paths:
       - "src/contracta/judgment_v110.py"
+      - "src/contracta/evaluator_v110.py"
       - "python/tests/test_judgment_v110.py"
+      - "python/tests/test_evaluator_v110.py"
       - "docs/contracta-1.10/schemas/**"
       - ".github/workflows/contracta-110-python.yml"
 
