@@ -2,6 +2,7 @@
 
 pub mod v2;
 pub mod execution_log;
+pub mod execution_checkpoint;
 
 use num_bigint::BigUint;
 use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
