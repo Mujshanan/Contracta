@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import unittest
 from pathlib import Path
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
 from contracta_v2 import (
+    SIGNATURE_DOMAIN,
     ContractaV2Error, canonical_ast_bytes, core_digest, manifest_digest,
     parse_contract_body, verify_signed_contract,
 )
@@ -277,8 +282,26 @@ class ContractaV2ParserTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, "INPUT_ENCODING")
 
         with self.subTest(name="AT-19 untrusted_fingerprint"):
+            valid = verify_signed_contract(self.source, self.manifest, self.pin)
+            foreign_key = Ed25519PrivateKey.generate()
+            foreign_public = foreign_key.public_key().public_bytes(
+                Encoding.Raw, PublicFormat.Raw
+            )
+            foreign_fingerprint = hashlib.sha256(foreign_public).hexdigest()
+            message = (
+                SIGNATURE_DOMAIN
+                + valid.digest.removeprefix("sha256:").encode("ascii")
+                + b"\n"
+                + valid.signer_id.encode("ascii")
+            )
+            foreign_signature = foreign_key.sign(message).hex()
+            lines = self.source.decode("ascii").splitlines()
+            lines[-3] = "sig: ed25519:" + foreign_signature
+            lines[-2] = "pub: ed25519:" + foreign_public.hex()
+            lines[-1] = "key: sha256:" + foreign_fingerprint
+            forged = ("\n".join(lines) + "\n").encode("ascii")
             with self.assertRaises(ContractaV2Error) as ctx:
-                verify_signed_contract(self.source, self.manifest, "sha256:" + "0" * 64)
+                verify_signed_contract(forged, self.manifest, self.pin)
             self.assertEqual(ctx.exception.code, "FINGERPRINT_MISMATCH")
 
         with self.subTest(name="AT-26 signed_ast_substitution"):
