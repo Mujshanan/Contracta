@@ -396,6 +396,26 @@ fn rust_v2_consumes_shared_seeded_boundary_corpus_with_exact_categories() {
     assert_eq!(vectors["generator"], "xorshift32");
     assert_eq!(vectors["seed"], 1831565813u64);
 
+    let mut state = 1831565813u32;
+    let mut next_u32 = || {
+        state ^= state.wrapping_shl(13);
+        state ^= state >> 17;
+        state ^= state.wrapping_shl(5);
+        state
+    };
+    let generated_documents: Vec<u64> = (0..8)
+        .map(|_| 65537 + (next_u32() % 256) as u64)
+        .collect();
+    let generated_signatures: Vec<u64> = (0..12)
+        .map(|_| 120 + (next_u32() % 17) as u64)
+        .collect();
+    let fixture_documents: Vec<u64> = vectors["document_lengths"].as_array().unwrap()
+        .iter().map(|v| v.as_u64().unwrap()).collect();
+    let fixture_signatures: Vec<u64> = vectors["signature_hex_lengths"].as_array().unwrap()
+        .iter().map(|v| v.as_u64().unwrap()).collect();
+    assert_eq!(fixture_documents, generated_documents);
+    assert_eq!(fixture_signatures, generated_signatures);
+
     for length in vectors["document_lengths"].as_array().unwrap() {
         let size = length.as_u64().unwrap() as usize;
         let error = contracta_core::v2::parse_contract_body(&vec![b'x'; size])
@@ -410,7 +430,8 @@ fn rust_v2_consumes_shared_seeded_boundary_corpus_with_exact_categories() {
     ).unwrap();
     let pin = golden["trust_pin"].as_str().unwrap();
 
-    for length in vectors["signature_hex_lengths"].as_array().unwrap() {
+    for (length, expected_code) in vectors["signature_hex_lengths"].as_array().unwrap()
+        .iter().zip(vectors["signature_expected_codes"].as_array().unwrap()) {
         let size = length.as_u64().unwrap() as usize;
         let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
         let signature_line = lines.iter_mut()
@@ -421,6 +442,6 @@ fn rust_v2_consumes_shared_seeded_boundary_corpus_with_exact_categories() {
         let error = contracta_core::v2::verify_signed_contract(
             mutated.as_bytes(), &manifest, pin, None
         ).expect_err("wrong signature encoding length must be rejected");
-        assert_eq!(error.code, "TRAILER_ENCODING", "signature hex length {size}");
+        assert_eq!(error.code, expected_code.as_str().unwrap(), "signature hex length {size}");
     }
 }
