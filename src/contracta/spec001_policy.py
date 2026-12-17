@@ -7,6 +7,7 @@ persist either value or establish the root of trust.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 import hashlib
 import json
 import re
@@ -15,10 +16,10 @@ from typing import Any
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .spec001_trust import TrustPolicy, TrustedKey, _policy_is_well_formed
+from .spec001_trust import (\n    TrustPolicy, TrustedKey, TrustVerdict, _policy_is_well_formed,\n    evaluate_signer_trust,\n)
 
 
-class PolicyVerdict(str):
+class PolicyVerdict(str, Enum):
     TRUSTED = "TRUSTED"
     REJECTED = "REJECTED"
     ABSTAIN = "ABSTAIN"
@@ -146,11 +147,6 @@ def verify_policy_envelope(
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError, KeyError):
         return abstain("malformed policy envelope")
 
-    if highest_accepted_sequence is not None and sequence <= highest_accepted_sequence:
-        return PolicyVerification(
-            PolicyVerdict.REJECTED, sequence=sequence, digest_sha256=digest,
-            reason="policy rollback or replay detected",
-        )
     try:
         root = Ed25519PublicKey.from_public_bytes(
             bytes.fromhex(pinned_root_public_key_hex)
@@ -161,8 +157,27 @@ def verify_policy_envelope(
             PolicyVerdict.REJECTED, sequence=sequence, digest_sha256=digest,
             reason="root signature verification failed",
         )
+    if highest_accepted_sequence is not None and sequence <= highest_accepted_sequence:
+        return PolicyVerification(
+            PolicyVerdict.REJECTED, sequence=sequence, digest_sha256=digest,
+            reason="authenticated policy rollback or replay detected",
+        )
 
     return PolicyVerification(
         PolicyVerdict.TRUSTED, policy=policy, sequence=sequence,
         digest_sha256=digest, reason="authenticated policy; persist sequence atomically",
     )
+
+
+
+def evaluate_authenticated_signer_trust(
+    parse_result: object, verification: PolicyVerification, required_scope: str
+) -> TrustVerdict:
+    """Authorize a contract signer only under a successfully authenticated policy."""
+    if (
+        type(verification) is not PolicyVerification
+        or verification.verdict != PolicyVerdict.TRUSTED
+        or type(verification.policy) is not TrustPolicy
+    ):
+        return TrustVerdict.ABSTAIN
+    return evaluate_signer_trust(parse_result, verification.policy, required_scope)
