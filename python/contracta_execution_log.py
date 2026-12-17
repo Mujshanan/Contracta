@@ -5,7 +5,7 @@ from typing import Any
 DOMAIN = b"contracta.v2.execution-record.v1:"
 PROFILE = "contracta.v2.execution-log.v1"
 GENESIS = "sha256:" + "0" * 64
-DIGEST = re.compile(r"sha256:[0-9a-f]{64}\\Z")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 KEYS = {"protocol_version","evaluator_semantic_version","contract_digest","run_id","step_index","evidence_digest","source_attestations","selected_clause","verdict","assurance_grade","previous_closure_digest","closure_digest"}
 class ExecutionLogError(ValueError):
     def __init__(self, code: str, message: str):
@@ -25,8 +25,8 @@ def verify_execution_log(raw: bytes) -> tuple[str, ...]:
     if type(raw) is not bytes: _reject("LOG_ENCODING", "log input must be bytes")
     try: text = raw.decode("ascii")
     except UnicodeDecodeError: _reject("LOG_ENCODING", "log must be ASCII")
-    if not text.endswith("\\n") or "\\r" in text: _reject("LOG_CANONICALIZATION", "log must use LF and end with LF")
-    lines = text[:-1].split("\\n")
+    if not text.endswith("\n") or "\\r" in text: _reject("LOG_CANONICALIZATION", "log must use LF and end with LF")
+    lines = text[:-1].split("\n")
     if not lines or any(not line for line in lines): _reject("LOG_CANONICALIZATION", "empty log or blank record line")
     previous, closures = GENESIS, []
     for expected_index, line in enumerate(lines):
