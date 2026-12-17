@@ -64,7 +64,7 @@ No wall-clock validity is inferred. Trusted timestamping and key-status-at-signi
 
 ## 5. Assurance and non-claims
 
-The current log profile stores source-attestation references as digests. This profile does not yet verify source signatures or establish attestor identity, independence, calibration, freshness, or physical measurement truth. The evidence digest binds the run to a declared evidence bundle but does not prove the bundle is truthful.
+Source envelopes and evidence-bundle verification are now specified in the experimental [Signed Source Attestation v1](contracta-v2-source-attestation-v1.md) profile. That verifier authenticates source statements against external source-key policy, checks declared quantity/unit, method, calibration, nonce and freshness policy, and binds the sorted attestation digests into the run evidence digest and every execution record. It does not establish source independence, physical measurement truth, calibration correctness, or hardware integrity.
 
 The profile also cannot prove that the signer included every event that should have been logged. It authenticates the supplied, committed prefix only.
 
@@ -98,7 +98,7 @@ The fixture private keys are public test material only. They MUST never be deplo
 ## 8. Deferred requirements
 
 Before production or normative status:
-- signed source-attestation envelopes and source-key trust policy;
+- source-key rotation/revocation, trusted timestamping, durable nonce consumption, calibration-chain validation and hardware attestation;
 - key lifecycle and revocation service;
 - trusted timestamping and replay/nonce policy;
 - evidence-bundle manifest schema and deterministic digest algorithm;
