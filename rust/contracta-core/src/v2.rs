@@ -163,3 +163,241 @@ pub fn parse_contract_body(raw:&[u8])->Result<Value,V2Error>{
 pub fn canonical_ast_bytes(ast:&Value)->Result<Vec<u8>,V2Error>{
     serde_json::to_vec(ast).map_err(|e|V2Error::new("CANONICALIZATION",e.to_string()))
 }
+
+
+use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+pub const CORE_DOMAIN: &[u8] = b"contracta.v2.core.v1:";
+pub const MANIFEST_DOMAIN: &[u8] = b"contracta.v2.manifest.v1:";
+pub const CONTRACT_DOMAIN: &[u8] = b"contracta.v2.contract.v1:";
+pub const SIGNATURE_DOMAIN: &[u8] = b"contracta.v2.signature.v1:";
+
+const MANIFEST_KEYS: [&str; 7] = [
+    "contract_core_digest", "proof_artifact_digest", "reference_data_digest",
+    "exam_spec_digest", "mandatory_profile_digest", "generator", "generator_version",
+];
+const ARTIFACT_KEYS: [&str; 4] = [
+    "proof_artifact_digest", "reference_data_digest", "exam_spec_digest",
+    "mandatory_profile_digest",
+];
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+fn domain_digest(domain: &[u8], bytes: &[u8]) -> String {
+    let mut input = Vec::with_capacity(domain.len() + bytes.len());
+    input.extend_from_slice(domain);
+    input.extend_from_slice(bytes);
+    format!("sha256:{}", sha256_hex(&input))
+}
+fn hex_bytes(s: &str) -> Result<Vec<u8>, V2Error> {
+    if s.len() % 2 != 0 || !s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return err("TRAILER_ENCODING", "invalid lowercase hexadecimal encoding");
+    }
+    (0..s.len()).step_by(2).map(|i| {
+        u8::from_str_radix(&s[i..i + 2], 16)
+            .map_err(|_| V2Error::new("TRAILER_ENCODING", "invalid hexadecimal encoding"))
+    }).collect()
+}
+fn contains_number(value: &Value) -> bool {
+    match value {
+        Value::Number(_) => true,
+        Value::Array(items) => items.iter().any(contains_number),
+        Value::Object(items) => items.values().any(contains_number),
+        _ => false,
+    }
+}
+fn canonical_json(value: &Value) -> Result<Vec<u8>, V2Error> {
+    serde_json::to_vec(value).map_err(|e| V2Error::new("CANONICALIZATION", e.to_string()))
+}
+
+pub fn core_digest(ast: &Value) -> Result<String, V2Error> {
+    let mut core = ast.clone();
+    let identity = core.get_mut("identity").and_then(Value::as_object_mut)
+        .ok_or_else(|| V2Error::new("CANONICALIZATION", "AST identity object is required"))?;
+    if identity.remove("examination_manifest_digest").is_none() {
+        return err("CANONICALIZATION", "AST manifest digest field is required");
+    }
+    Ok(domain_digest(CORE_DOMAIN, &canonical_json(&core)?))
+}
+pub fn manifest_digest(raw: &[u8]) -> Result<String, V2Error> {
+    Ok(domain_digest(MANIFEST_DOMAIN, raw))
+}
+pub fn contract_digest(ast: &Value) -> Result<String, V2Error> {
+    Ok(domain_digest(CONTRACT_DOMAIN, &canonical_json(ast)?))
+}
+
+pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
+    if raw.len() > MAX_DOCUMENT_BYTES {
+        return err("INPUT_LIMIT", "manifest exceeds document limit");
+    }
+    if !raw.is_ascii() {
+        return err("LEXICAL_ASCII", "manifest must be ASCII");
+    }
+    let value: Value = serde_json::from_slice(raw)
+        .map_err(|e| V2Error::new("GRAMMAR", format!("invalid manifest JSON: {e}")))?;
+    let object = value.as_object()
+        .ok_or_else(|| V2Error::new("STATIC_VALIDATION", "manifest must be an object"))?;
+    if object.len() != MANIFEST_KEYS.len()
+        || MANIFEST_KEYS.iter().any(|key| !object.contains_key(*key)) {
+        return err("STATIC_VALIDATION", "manifest must contain exactly seven specified keys");
+    }
+    if contains_number(&value) {
+        return err("LEXICAL_FORBIDDEN", "numeric JSON values are not permitted in the manifest");
+    }
+    for key in MANIFEST_KEYS.iter().filter(|key| **key != "generator" && **key != "generator_version") {
+        let field = object.get(*key).and_then(Value::as_str)
+            .ok_or_else(|| V2Error::new("STATIC_VALIDATION", format!("manifest field {key} must be a string")))?;
+        if !digest(field) {
+            return err("STATIC_VALIDATION", format!("invalid digest in manifest field {key}"));
+        }
+    }
+    let generator = object.get("generator").and_then(Value::as_str)
+        .ok_or_else(|| V2Error::new("STATIC_VALIDATION", "generator must be a string"))?;
+    if !ident(generator) {
+        return err("LEXICAL_IDENTIFIER", "invalid generator identifier");
+    }
+    let version = object.get("generator_version").and_then(Value::as_str)
+        .ok_or_else(|| V2Error::new("STATIC_VALIDATION", "generator_version must be a string"))?;
+    let vb = version.as_bytes();
+    if vb.is_empty() || vb.len() > 32 || !vb[0].is_ascii_alphanumeric()
+        || !vb.iter().all(|b| b.is_ascii_alphanumeric() || matches!(*b, b'_' | b'.' | b'-')) {
+        return err("STATIC_VALIDATION", "generator_version must be a short ASCII version token");
+    }
+    if canonical_json(&value)? != raw {
+        return err("CANONICALIZATION", "manifest is not canonical JSON");
+    }
+    Ok(value)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedContract {
+    canonical_ast: Vec<u8>,
+    pub digest: String,
+    pub signer_id: String,
+    pub fingerprint: String,
+    pub manifest_digest: String,
+}
+impl VerifiedContract {
+    /// Returns a newly parsed AST; callers cannot mutate the verifier-owned bytes.
+    pub fn ast(&self) -> Result<Value, V2Error> {
+        serde_json::from_slice(&self.canonical_ast)
+            .map_err(|e| V2Error::new("CANONICALIZATION", e.to_string()))
+    }
+    pub fn canonical_bytes(&self) -> &[u8] { &self.canonical_ast }
+}
+
+fn parse_trailer(lines: &[&str]) -> Result<(&str, &str, &str, &str), V2Error> {
+    if lines.len() != 4 { return err("TRAILER_SHAPE", "exactly four trailer lines are required"); }
+    let hash = lines[0].strip_prefix("hash: ")
+        .ok_or_else(|| V2Error::new("TRAILER_SHAPE", "expected hash trailer"))?;
+    let signature = lines[1].strip_prefix("sig: ed25519:")
+        .ok_or_else(|| V2Error::new("TRAILER_SHAPE", "expected signature trailer"))?;
+    let public_key = lines[2].strip_prefix("pub: ed25519:")
+        .ok_or_else(|| V2Error::new("TRAILER_SHAPE", "expected public key trailer"))?;
+    let fingerprint = lines[3].strip_prefix("key: sha256:")
+        .ok_or_else(|| V2Error::new("TRAILER_SHAPE", "expected fingerprint trailer"))?;
+    if !digest(hash) || signature.len() != 128 || public_key.len() != 64 || fingerprint.len() != 64
+        || !signature.bytes().chain(public_key.bytes()).chain(fingerprint.bytes())
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return err("TRAILER_ENCODING", "invalid digest, signature, public key, or fingerprint encoding");
+    }
+    Ok((hash, signature, public_key, fingerprint))
+}
+
+/// Verify the signed source against a separately provisioned SHA-256 key fingerprint.
+/// The embedded public key is never accepted as its own trust anchor.
+pub fn verify_signed_contract(
+    source: &[u8],
+    manifest_bytes: &[u8],
+    trusted_fingerprint: &str,
+    artifacts: Option<&BTreeMap<String, Vec<u8>>>,
+) -> Result<VerifiedContract, V2Error> {
+    if source.len() > MAX_DOCUMENT_BYTES {
+        return err("INPUT_LIMIT", "document exceeds 65536 bytes");
+    }
+    if !source.is_ascii() { return err("LEXICAL_ASCII", "source must contain ASCII bytes only"); }
+    let text = std::str::from_utf8(source)
+        .map_err(|_| V2Error::new("LEXICAL_ASCII", "source must be ASCII"))?;
+    if text.contains('\r') { return err("LINE_ENDING", "only LF line endings are permitted"); }
+    if !text.ends_with('\n') { return err("GRAMMAR", "document must end with one LF"); }
+    let lines: Vec<&str> = text[..text.len()-1].split('\n').collect();
+    if lines.iter().any(|line| line.is_empty()) { return err("GRAMMAR", "blank lines are forbidden"); }
+    for (i, line) in lines.iter().enumerate() {
+        if line.len() > MAX_LINE_BYTES { return err("INPUT_LIMIT", format!("line {} exceeds line limit", i+1)); }
+        if line.starts_with(' ') || line.ends_with(' ') || line.contains("  ")
+            || line.bytes().any(|b| !(0x20..=0x7e).contains(&b)) {
+            return err("LEXICAL_FORBIDDEN", format!("noncanonical text on line {}", i+1));
+        }
+    }
+    let end_positions: Vec<usize> = lines.iter().enumerate()
+        .filter_map(|(i, line)| if *line == "END CONTRACTA 2" { Some(i) } else { None }).collect();
+    if end_positions.len() != 1 || end_positions[0] + 5 != lines.len() {
+        return err("TRAILER_SHAPE", "end marker must be followed by exactly four trailer lines");
+    }
+    if !trusted_fingerprint.starts_with("sha256:") || !digest(trusted_fingerprint) {
+        return err("FINGERPRINT_MISMATCH", "independently provisioned SHA-256 trust pin required");
+    }
+    let end = end_positions[0];
+    let body = format!("{}\n", lines[..=end].join("\n"));
+    let ast = parse_contract_body(body.as_bytes())?;
+    let manifest = parse_manifest(manifest_bytes)?;
+    let actual_manifest = manifest_digest(manifest_bytes)?;
+    if ast["identity"]["examination_manifest_digest"].as_str() != Some(actual_manifest.as_str()) {
+        return err("DIGEST_MISMATCH", "contract does not bind supplied manifest");
+    }
+    let actual_core = core_digest(&ast)?;
+    if manifest["contract_core_digest"].as_str() != Some(actual_core.as_str()) {
+        return err("DIGEST_MISMATCH", "manifest core digest does not match AST");
+    }
+    if let Some(bundle) = artifacts {
+        if bundle.len() != ARTIFACT_KEYS.len() || ARTIFACT_KEYS.iter().any(|key| !bundle.contains_key(*key)) {
+            return err("STATIC_VALIDATION", "all four manifest artifacts must be supplied together");
+        }
+        for key in ARTIFACT_KEYS {
+            let expected = manifest[key].as_str().expect("validated manifest digest");
+            let actual = format!("sha256:{}", sha256_hex(&bundle[key]));
+            if actual != expected {
+                return err("DIGEST_MISMATCH", format!("manifest artifact mismatch: {key}"));
+            }
+        }
+    }
+    let (hash, signature_hex, public_hex, fingerprint_hex) = parse_trailer(&lines[end+1..])?;
+    let actual_contract = contract_digest(&ast)?;
+    if hash != actual_contract {
+        return err("DIGEST_MISMATCH", "contract digest does not match canonical AST");
+    }
+    let public_vec = hex_bytes(public_hex)?;
+    let public: [u8; 32] = public_vec.try_into()
+        .map_err(|_| V2Error::new("TRAILER_ENCODING", "Ed25519 public key must be 32 bytes"))?;
+    let actual_fingerprint = sha256_hex(&public);
+    if fingerprint_hex != actual_fingerprint
+        || trusted_fingerprint.strip_prefix("sha256:") != Some(actual_fingerprint.as_str()) {
+        return err("FINGERPRINT_MISMATCH", "public key does not match embedded and external fingerprints");
+    }
+    let signature_vec = hex_bytes(signature_hex)?;
+    let signature_bytes: [u8; 64] = signature_vec.try_into()
+        .map_err(|_| V2Error::new("TRAILER_ENCODING", "Ed25519 signature must be 64 bytes"))?;
+    let key = VerifyingKey::from_bytes(&public)
+        .map_err(|_| V2Error::new("TRAILER_ENCODING", "invalid Ed25519 public key"))?;
+    let signature = Signature::from_bytes(&signature_bytes);
+    let signer = ast["identity"]["signer_id"].as_str()
+        .ok_or_else(|| V2Error::new("STATIC_VALIDATION", "signer identity missing"))?;
+    let mut message = Vec::new();
+    message.extend_from_slice(SIGNATURE_DOMAIN);
+    message.extend_from_slice(actual_contract.strip_prefix("sha256:").unwrap_or("").as_bytes());
+    message.push(b'\n');
+    message.extend_from_slice(signer.as_bytes());
+    key.verify(&message, &signature)
+        .map_err(|_| V2Error::new("SIGNATURE_INVALID", "Ed25519 signature verification failed"))?;
+    Ok(VerifiedContract {
+        canonical_ast: canonical_json(&ast)?,
+        digest: actual_contract,
+        signer_id: signer.to_string(),
+        fingerprint: format!("sha256:{actual_fingerprint}"),
+        manifest_digest: actual_manifest,
+    })
+}
