@@ -228,17 +228,24 @@ fn serve(_config: TrustConfig, _socket_path: PathBuf) -> Result<(), (String, Str
 fn main() {
     let result = (|| -> Result<(), (String, String)> {
         let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-        let (serve_mode, config_path, socket_path) = if args.first().map(|x| x == "--serve").unwrap_or(false) {
-            if args.len() != 5 || args[1] != "--trust-config" || args[3] != "--socket" {
-                return Err(("CONFIG".into(), "usage: contracta-verifier --serve --trust-config PATH --socket ABSOLUTE_PATH".into()));
-            }
-            (true, PathBuf::from(&args[2]), Some(PathBuf::from(&args[4])))
-        } else {
-            if args.len() != 2 || args[0] != "--trust-config" {
-                return Err(("CONFIG".into(), "usage: contracta-verifier --trust-config PATH".into()));
-            }
-            (false, PathBuf::from(&args[1]), None)
-        };
+        let (serve_mode, config_path, socket_path) =
+            if args.first().map(|x| x == "--serve").unwrap_or(false) {
+                if args.len() != 5 || args[1] != "--trust-config" || args[3] != "--socket" {
+                    return Err((
+                        "CONFIG".into(),
+                        "usage: contracta-verifier --serve --trust-config PATH --socket ABSOLUTE_PATH".into(),
+                    ));
+                }
+                (true, PathBuf::from(&args[2]), Some(PathBuf::from(&args[4])))
+            } else {
+                if args.len() != 2 || args[0] != "--trust-config" {
+                    return Err((
+                        "CONFIG".into(),
+                        "usage: contracta-verifier --trust-config PATH".into(),
+                    ));
+                }
+                (false, PathBuf::from(&args[1]), None)
+            };
         let config = load_config(&config_path)?;
         if serve_mode {
             serve(config, socket_path.unwrap())
