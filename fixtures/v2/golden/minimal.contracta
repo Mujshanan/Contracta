@@ -1,0 +1,26 @@
+CONTRACTA 2
+[identity]
+1 id: demo_contract
+2 version: 2
+3 signer: owner
+4 tier: L0
+5 manifest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+-- end identity --
+[evidence]
+1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact
+-- end evidence --
+[rules]
+1 clause: pass_small verdict: PASS when: curr_norm <= 100
+2 clause: default verdict: ABSTAIN when: default
+-- end rules --
+[loop]
+1 max_steps: 1
+-- end loop --
+[guarantees]
+1 requirement: deterministic_evaluator mandatory: true
+-- end guarantees --
+END CONTRACTA 2
+hash: sha256:0000000000000000000000000000000000000000000000000000000000000000
+sig: ed25519:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+pub: ed25519:0000000000000000000000000000000000000000000000000000000000000000
+key: sha256:0000000000000000000000000000000000000000000000000000000000000000
