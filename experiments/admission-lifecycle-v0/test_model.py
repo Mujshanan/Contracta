@@ -161,5 +161,21 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(admit(Run(ident), checks()).state, State.REJECTED)
 
 
+    def test_forged_attested_record_fails_release_invariant(self):
+        forged = Run(identity(), state=State.ATTESTED, verdict=Verdict.PASS)
+        self.assertFalse(valid_attested_record(forged))
+
+    def test_model_does_not_authenticate_caller_supplied_verifier_flags(self):
+        # Deliberately documents the abstraction boundary: the model accepts
+        # verifier booleans as trusted inputs; it is not a production verifier.
+        ident = identity()
+        run = admit(Run(ident), checks())
+        run = evaluate(run, Verdict.PASS, cert(ident, checker_verified=True))
+        run = attest(run, att(ident, signature_verified=True,
+                              key_trusted=True, policy_valid=True))
+        self.assertEqual(run.state, State.ATTESTED)
+        self.assertTrue(valid_attested_record(run))
+
+
 if __name__ == "__main__":
     unittest.main()
