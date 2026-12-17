@@ -128,6 +128,20 @@ impl NonceLedger {
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         tx.execute(
+            "DELETE FROM issued_challenges
+             WHERE source_id = ?1 AND consumed_at_unix IS NULL AND expires_at_unix < ?2",
+            params![source_id, now_unix],
+        ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+        let pending: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM issued_challenges
+             WHERE source_id = ?1 AND consumed_at_unix IS NULL AND expires_at_unix >= ?2",
+            params![source_id, now_unix],
+            |row| row.get(0),
+        ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+        if pending >= 32 {
+            return Err(error("CHALLENGE_LIMIT", "source has reached the 32 outstanding challenge limit"));
+        }
+        tx.execute(
             "INSERT INTO issued_challenges (source_id, nonce_hash, expires_at_unix, issued_at_unix, consumed_at_unix)
              VALUES (?1, ?2, ?3, ?4, NULL)",
             params![source_id, digest, expires, now_unix],
