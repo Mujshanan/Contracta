@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from contracta.spec001 import _canonical, parse_contract
 from contracta.spec001_trust import TrustPolicy, TrustedKey, TrustVerdict
-from contracta.spec001_policy import (
+from contracta.spec001_policy_store import SQLitePolicyStateStore\nfrom contracta.spec001_policy import (
     PolicyVerdict,
     PolicyVerification,
     canonical_policy_bytes,
@@ -198,7 +198,7 @@ def test_missing_or_failed_persistence_abstains():
 def test_persistence_exception_abstains():
     parsed = parse_contract(signed_contract())
 
-    def fail(previous, accepted):
+    def fail(*args):
         raise OSError("durable store unavailable")
 
     verdict, verification = evaluate_authenticated_signer_trust(
@@ -226,3 +226,60 @@ def test_invalid_parse_abstains_before_policy_persistence():
     assert verdict is TrustVerdict.ABSTAIN
     assert verification.verdict is PolicyVerdict.ABSTAIN
     assert calls == []
+
+
+
+def test_authenticated_authorization_uses_reopened_sqlite_state(tmp_path):
+    database = tmp_path / "policy-state.sqlite3"
+    store = SQLitePolicyStateStore(database)
+    parsed = parse_contract(signed_contract())
+
+    first_verdict, first_verification = evaluate_authenticated_signer_trust(
+        parsed,
+        envelope(1),
+        pinned_root_public_key_hex=ROOT_PUBLIC,
+        highest_accepted_sequence=None,
+        required_scope="contract.verify",
+        persist_sequence=store.persist_sequence,
+    )
+    assert first_verdict is TrustVerdict.TRUSTED
+    assert first_verification.sequence == 1
+
+    restarted_store = SQLitePolicyStateStore(database)
+    stored_root, stored_sequence, stored_digest = restarted_store.read_state("production")
+    assert stored_root == hashlib.sha256(bytes.fromhex(ROOT_PUBLIC)).hexdigest()
+    assert stored_sequence == 1
+    assert stored_digest == first_verification.digest_sha256
+
+    second_verdict, second_verification = evaluate_authenticated_signer_trust(
+        parsed,
+        envelope(2),
+        pinned_root_public_key_hex=ROOT_PUBLIC,
+        highest_accepted_sequence=stored_sequence,
+        required_scope="contract.verify",
+        persist_sequence=restarted_store.persist_sequence,
+    )
+    assert second_verdict is TrustVerdict.TRUSTED
+    assert second_verification.sequence == 2
+    assert restarted_store.read_state("production")[1] == 2
+
+
+def test_authenticated_authorization_rejects_stale_database_sequence(tmp_path):
+    store = SQLitePolicyStateStore(tmp_path / "policy-state.sqlite3")
+    assert store.persist_sequence(
+        None, 1, "production",
+        hashlib.sha256(bytes.fromhex(ROOT_PUBLIC)).hexdigest(),
+        hashlib.sha256(canonical_policy_bytes(policy(1), 1)).hexdigest(),
+    )
+    parsed = parse_contract(signed_contract())
+    verdict, verification = evaluate_authenticated_signer_trust(
+        parsed,
+        envelope(2),
+        pinned_root_public_key_hex=ROOT_PUBLIC,
+        highest_accepted_sequence=None,
+        required_scope="contract.verify",
+        persist_sequence=store.persist_sequence,
+    )
+    assert verdict is TrustVerdict.ABSTAIN
+    assert verification.verdict is PolicyVerdict.ABSTAIN
+    assert store.read_state("production")[1] == 1
