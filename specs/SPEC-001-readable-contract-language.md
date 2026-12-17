@@ -30,6 +30,7 @@ The trailer is optional. If any trailer path is present, ¶0.0 and all four fiel
 - Ed25519 signature: ed25519: plus exactly 128 hex digits (64 bytes).
 - Ed25519 public key: ed25519: plus exactly 64 hex digits (32 bytes).
 - key: SHA-256 fingerprint of decoded public-key bytes, formatted sha256: plus 64 hex digits.
+- The supplied hash MUST equal SHA-256 of the canonical bytes defined in Section 6. A mismatch produces TRAILER_HASH_MISMATCH and the document is rejected.
 
 Encoding shape is not cryptographic verification. Zero-filled signature fixtures test shape only and MUST NOT be described as verified.
 
@@ -40,7 +41,7 @@ Canonical UTF-8 JSON has lexicographically serialized object keys, no insignific
 Parser diagnostics precede semantic evaluation. Missing, non-finite, or out-of-bounds evidence is intended to yield ABSTAIN at a separate preflight/evaluation layer. Valid admitted evidence uses first-match rule order; ordinary rule failure yields FAIL. Parser itself never emits PASS/FAIL/ABSTAIN. Division MUST be guarded or lazy; derived expressions MUST NOT be eagerly evaluated before preconditions.
 
 ## 8. Error catalogue
-BAD_GLYPH, GAP, TREE_MISMATCH, CONTINUATION_ERROR, UNNUMBERED_CLAUSE, DUPLICATE_PATH, MALFORMED_PATH, TRAILER_FORMAT, TRAILER_KEY_FINGERPRINT, DELIMITER_ERROR.
+BAD_GLYPH, GAP, TREE_MISMATCH, CONTINUATION_ERROR, UNNUMBERED_CLAUSE, DUPLICATE_PATH, MALFORMED_PATH, TRAILER_FORMAT, TRAILER_KEY_FINGERPRINT, TRAILER_HASH_MISMATCH, DELIMITER_ERROR.
 
 ## 9. Conformance and maturity
 See SPEC-001-conformance-catalogue.md. The Python parser is a reference implementation, not a security boundary. Expression parsing, semantic type checking, cryptographic verification, Merkle proofs, and Lean proofs are not implemented by this draft.
