@@ -196,12 +196,12 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
             Ok(uid) if config.allowed_client_uids.contains(&uid) => uid,
             Ok(_) => {
                 let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_DENIED","message":"peer UID is not authorized"}));
-                let _ = stream.write_all(b"\\n");
+                let _ = stream.write_all(b"\n");
                 continue;
             }
             Err(e) => {
                 let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_IDENTITY","message":e}));
-                let _ = stream.write_all(b"\\n");
+                let _ = stream.write_all(b"\n");
                 continue;
             }
         };
@@ -210,7 +210,7 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
         if previous >= 16 {
             active.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
             let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_BUSY","message":"maximum concurrent verifier requests reached"}));
-            let _ = stream.write_all(b"\\n");
+            let _ = stream.write_all(b"\n");
             continue;
         }
         let config = config.clone();
@@ -232,7 +232,7 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
                 Err(e) => json!({"ok":false,"code":"REQUEST_IO","message":e.to_string()}),
             };
             let _ = serde_json::to_writer(&mut stream, &output);
-            let _ = stream.write_all(b"\\n");
+            let _ = stream.write_all(b"\n");
             let _ = stream.flush();
         });
     }
