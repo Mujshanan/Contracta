@@ -159,8 +159,8 @@ def test_authenticated_policy_authorizes_only_after_atomic_persistence():
     parsed = parse_contract(signed_contract())
     calls = []
 
-    def persist(previous, accepted):
-        calls.append((previous, accepted))
+    def persist(previous, accepted, policy_id, root_fingerprint, policy_digest):
+        calls.append((previous, accepted, policy_id, root_fingerprint, policy_digest))
         return True
 
     verdict, verification = evaluate_authenticated_signer_trust(
@@ -173,12 +173,16 @@ def test_authenticated_policy_authorizes_only_after_atomic_persistence():
     )
     assert verdict is TrustVerdict.TRUSTED
     assert verification.verdict is PolicyVerdict.TRUSTED
-    assert calls == [(None, 1)]
+    assert calls == [(
+        None, 1, "production",
+        hashlib.sha256(bytes.fromhex(ROOT_PUBLIC)).hexdigest(),
+        hashlib.sha256(canonical_policy_bytes(policy(), 1)).hexdigest(),
+    )]
 
 
 def test_missing_or_failed_persistence_abstains():
     parsed = parse_contract(signed_contract())
-    for callback in (None, lambda previous, accepted: False):
+    for callback in (None, lambda *args: False):
         verdict, verification = evaluate_authenticated_signer_trust(
             parsed,
             envelope(),
@@ -217,7 +221,7 @@ def test_invalid_parse_abstains_before_policy_persistence():
         pinned_root_public_key_hex=ROOT_PUBLIC,
         highest_accepted_sequence=None,
         required_scope="contract.verify",
-        persist_sequence=lambda previous, accepted: calls.append(accepted) or True,
+        persist_sequence=lambda *args: calls.append(args) or True,
     )
     assert verdict is TrustVerdict.ABSTAIN
     assert verification.verdict is PolicyVerdict.ABSTAIN
