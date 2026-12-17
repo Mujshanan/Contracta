@@ -182,7 +182,7 @@ def evaluate_authenticated_signer_trust(
     pinned_root_public_key_hex: str | None,
     highest_accepted_sequence: int | None,
     required_scope: str,
-    persist_sequence: Callable[[int | None, int], bool] | None,
+    persist_sequence: Callable[\n        [int | None, int, str, str, str], bool\n    ] | None,
 ) -> tuple[TrustVerdict, PolicyVerification]:
     """Authenticate, durably advance policy sequence, then authorize a signer.
 
