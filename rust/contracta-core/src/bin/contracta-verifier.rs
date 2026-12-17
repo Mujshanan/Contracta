@@ -186,24 +186,43 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
     std::fs::set_permissions(&socket_path, std::fs::Permissions::from_mode(0o660))
         .map_err(|e| ("SOCKET_PERMISSIONS".into(), e.to_string()))?;
 
+    let active = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     for incoming in listener.incoming() {
-        let mut stream = match incoming { Ok(s) => s, Err(_) => continue };
+        let mut stream = match incoming {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let uid = match peer_uid(&stream) {
+            Ok(uid) if config.allowed_client_uids.contains(&uid) => uid,
+            Ok(_) => {
+                let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_DENIED","message":"peer UID is not authorized"}));
+                let _ = stream.write_all(b"\\n");
+                continue;
+            }
+            Err(e) => {
+                let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_IDENTITY","message":e}));
+                let _ = stream.write_all(b"\\n");
+                continue;
+            }
+        };
+        let _peer_uid = uid;
+        let previous = active.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        if previous >= 16 {
+            active.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+            let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_BUSY","message":"maximum concurrent verifier requests reached"}));
+            let _ = stream.write_all(b"\\n");
+            continue;
+        }
         let config = config.clone();
+        let active_for_thread = active.clone();
         thread::spawn(move || {
-            let uid = match peer_uid(&stream) {
-                Ok(uid) if config.allowed_client_uids.contains(&uid) => uid,
-                Ok(_) => {
-                    let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_DENIED","message":"peer UID is not authorized"}));
-                    let _ = stream.write_all(b"\n");
-                    return;
+            struct ActiveGuard(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+            impl Drop for ActiveGuard {
+                fn drop(&mut self) {
+                    self.0.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
                 }
-                Err(e) => {
-                    let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_IDENTITY","message":e}));
-                    let _ = stream.write_all(b"\n");
-                    return;
-                }
-            };
-            let _peer_uid = uid;
+            }
+            let _guard = ActiveGuard(active_for_thread);
             let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
             let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
             let mut input = Vec::new();
@@ -213,7 +232,7 @@ fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, Strin
                 Err(e) => json!({"ok":false,"code":"REQUEST_IO","message":e.to_string()}),
             };
             let _ = serde_json::to_writer(&mut stream, &output);
-            let _ = stream.write_all(b"\n");
+            let _ = stream.write_all(b"\\n");
             let _ = stream.flush();
         });
     }
