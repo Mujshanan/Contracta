@@ -43,4 +43,12 @@ class IndependentVerdictTests(unittest.TestCase):
   self.assertEqual(evaluate_first_match(ast,{"x":50}),("PASS","first"))
   self.assertEqual(evaluate_first_match(ast,{"x":51}),("ABSTAIN","default"))
   self.assertEqual(evaluate_first_match(ast,{}),("ABSTAIN","first"))
+ def test_oversized_nat_uses_shared_range_error_category(self):
+  for vector in FIX["numeric_parity_vectors"]:
+   bundle=self.bundle()
+   bundle._data["source_claims"][0]["value_decimal"]=vector["value_decimal"]
+   with self.subTest(vector=vector["id"]):
+    with self.assertRaises(ExecutionLogError) as ctx:
+     recalculate_execution_log(self.log(bundle["run_id"],bundle["evidence_digest"],bundle["source_attestation_digests"]),self.contract,bundle,now_unix=FIX["now_unix"],expected_evaluator_semantic_version="contracta.v2.evaluator.v1")
+    self.assertEqual(ctx.exception.code,vector["expected_code"])
 if __name__=="__main__":unittest.main()
