@@ -1,0 +1,11 @@
+{
+  "generator": "OpenSSL 3.5.5 (openssl pkeyutl -sign -rawin)",
+  "algorithm": "Ed25519",
+  "spec": "SPEC-001/0.1",
+  "contract_id": "edge_reserve_guard",
+  "public_key_hex": "4808b8e7321f4a8ebe4c22c2cdf194f4ffceef28b06f4f5ad20247fe6e4517fc",
+  "key_fingerprint_sha256": "ac9fd7c382f98d3873b9317873d7a9d44bba062bfe29d31a594da99f8294916b",
+  "canonical_sha256": "ad67d7152608556d2ce6dd97f21c0c7850591fc54322b03a99c3ac81a2dc3821",
+  "signature_hex": "dab44aca930bca8f8d9a97549cbb43c7081958c4bdb9b6c0e5306f3c60a0adf6edc7e5fd9b1f1714fdec0d0297a3f4356aa9f9b51d8177ee37c658add3462d0c",
+  "private_key_included": false
+}
