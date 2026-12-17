@@ -90,7 +90,7 @@ The normative section names are:
 4. loop
 5. guarantees
 
-Each section starts with its exact header and ends with its exact closing seal. The grammar and field-level schemas MUST be frozen in a versioned grammar document before implementation is declared conformant.
+Each section starts with its exact header and ends with its exact closing seal. The field-level productions are specified in the proposed [Text Grammar v1](contracta-v2-grammar-v1.md) and [Semantic AST v1](contracta-v2-ast-v1.md). These documents are candidate freezes pending review and executable conformance tests.
 
 ### 4.4 Trailer
 
@@ -145,7 +145,7 @@ A source signature authenticates a source statement; it does not prove physical 
 
 ## 7. First-match semantics
 
-Rules are ordered and each rule has a typed condition and one verdict. A mandatory final default rule is required. The first true condition wins. If a condition cannot be evaluated because evidence is missing or inconclusive, the evaluator follows a contract-declared uncertainty policy that MUST NOT allow that uncertainty to become PASS. The default is ABSTAIN for unresolved evidence.
+Rules are ordered and each rule has a typed condition and one verdict. A mandatory final default rule is required. The first true condition wins. If a condition cannot be evaluated because evidence is missing or inconclusive under otherwise valid provenance, evaluation stops immediately and returns ABSTAIN attributed to that clause; later rules MUST NOT be evaluated. If all ordinary conditions are false, the mandatory default returns ABSTAIN. Invalid provenance is rejected before evaluation.
 
 The evaluator is a total deterministic function over a validated contract and a validated evidence state. Runtime evaluation has no LLM calls, network calls, dynamic code, or external callbacks.
 
