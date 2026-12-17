@@ -82,6 +82,12 @@ def _check_value_size(value: Any, where: str) -> None:
             _check_value_size(item, f"{where}[{index}]")
 
 
+def _bound_fraction(node: Mapping[str, Any]) -> Fraction:
+    if node["node"] == "Int":
+        return Fraction(int(node["value"]), 1)
+    return Fraction(int(node["numerator"]), int(node["denominator"]))
+
+
 def _within(value: Any, low: Any, high: Any) -> bool:
     return Fraction(low) <= Fraction(value) <= Fraction(high)
 
@@ -186,12 +192,8 @@ def evaluate_contract(ast: Any, envelope: Any) -> dict[str, Any]:
     for declaration in declarations:
         if declaration["kind"] != "derived":
             continue
-        low = Fraction(declaration["min"]["value"], 1) if declaration["min"]["node"] == "Int" else Fraction(
-            int(declaration["min"]["numerator"]), int(declaration["min"]["denominator"])
-        )
-        high = Fraction(declaration["max"]["value"], 1) if declaration["max"]["node"] == "Int" else Fraction(
-            int(declaration["max"]["numerator"]), int(declaration["max"]["denominator"])
-        )
+        low = _bound_fraction(declaration["min"])
+        high = _bound_fraction(declaration["max"])
         if not _within(values[declaration["id"]], low, high):
             return {
                 "verdict": "ABSTAIN",
