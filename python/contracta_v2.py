@@ -247,9 +247,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
             req_ids.add(req)
             guarantees.append({"requirement_id": req, "mandatory": mandatory == "true"})
         elif line.startswith("note: "):
-            note = line[6:]
-            if not 1 <= len(note) <= 80 or note.endswith(" ") or "  " in note:
-                reject("STATIC_VALIDATION", "note must be 1 to 80 bytes with canonical spacing")
+            reject("STATIC_VALIDATION", "notes are disabled in signed grammar v1; place annotations in a separate artifact")
         else:
             reject("GRAMMAR", "guarantees accept requirement or note clauses only")
 
