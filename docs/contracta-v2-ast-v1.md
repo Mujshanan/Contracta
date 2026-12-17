@@ -102,7 +102,7 @@ For each ordinary rule in array order:
 - evaluate the integer comparison if its field has a valid value;
 - if true, return that rule's PASS or FAIL;
 - if false, continue;
-- if unavailable/inconclusive under otherwise valid provenance, continue to the mandatory default, which returns ABSTAIN.
+- if unavailable/inconclusive under otherwise valid provenance, stop immediately and return ABSTAIN attributed to that clause. Later rules MUST NOT be evaluated after an unknown condition.
 
 The default rule always yields ABSTAIN. Thus every valid evaluation has a deciding clause, including an ABSTAIN. Invalid signatures, malformed evidence encodings, invalid provenance, invalid units, or out-of-envelope values are rejected before evaluation and do not produce a verdict.
 
