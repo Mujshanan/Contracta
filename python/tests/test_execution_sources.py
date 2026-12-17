@@ -23,6 +23,11 @@ class SourceAttestationTests(unittest.TestCase):
   r=self.run_verify();self.assertEqual(r["source_count"],1)
   self.assertEqual(r["evidence_digest"],self.f["evidence_digest"])
   self.assertEqual(r["source_attestation_digests"],[self.f["attestation_digest"]])
+ def test_duplicate_source_policy_ids_fail_closed(self):
+  policies=copy.deepcopy(self.f["trusted_source_policies"])
+  policies.append(copy.deepcopy(policies[0]))
+  with self.assertRaises(ExecutionLogError) as ctx:self.run_verify(policies=policies)
+  self.assertEqual(ctx.exception.code,"SOURCE_POLICY")
  def test_shared_negative_vectors_exact_categories(self):
   for v in self.f["negative_vectors"]:
    a=copy.deepcopy(self.f["valid_attestation"]);p=copy.deepcopy(self.f["trusted_source_policies"]);now=self.f["now_unix"];consumed=[]
