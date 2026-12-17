@@ -105,6 +105,7 @@ pub fn parse_contract_body(raw:&[u8])->Result<Value,V2Error>{
         let (field,unit,source)=(p[1],p[5],p[11]);
         if !ident(field)||!ident(unit)||!ident(source){return err("LEXICAL_IDENTIFIER","invalid evidence identifier");}
         if !fields.insert(field.to_string()){return err("GRAMMAR_DUPLICATE",format!("duplicate evidence field {field}"));}
+        if p[7].starts_with('-') || p[9].starts_with('-') { return err("STATIC_VALIDATION", "negative evidence bounds are forbidden"); }
         let lo=uint(p[7],"lower",false)?; let hi=uint(p[9],"upper",false)?; let fresh=uint(p[13],"freshness",false)?;
         if lo>hi{return err("STATIC_VALIDATION",format!("reversed bounds for {field}"));}
         evidence.push(json!({"field_id":field,"quantity_type":"nat","unit":unit,"lower":lo,"upper":hi,"source_id":source,"freshness_ms":fresh,"uncertainty":"exact"}));
@@ -125,6 +126,8 @@ pub fn parse_contract_body(raw:&[u8])->Result<Value,V2Error>{
         let mut found=None;
         for op in ["<=",">=","==","<",">"]{if let Some((f,v))=cond.split_once(op){found=Some((f,op,v));break;}}
         let (field,op,value)=found.ok_or_else(||V2Error::new("GRAMMAR_RULE","invalid ordinary condition"))?;
+        let field=field.trim();
+        let value=value.trim();
         if !ident(field)||!fields.contains(field){return err("STATIC_VALIDATION",format!("undeclared evidence field {field}"));}
         let value=uint(value,"rule value",false)?;
         rules.push(json!({"clause_id":cid,"verdict":verdict,"condition":{"kind":"compare","field_id":field,"operator":op,"value":value}}));
