@@ -57,6 +57,70 @@
       "from": "sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93",
       "to": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "expected_code": "FINGERPRINT_MISMATCH"
+    },
+    {
+      "id": "signature_short_length",
+      "target": "source",
+      "operation": "replace",
+      "from": "sig: ed25519:6dcf",
+      "to": "sig: ed25519:6dc",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "signature_long_length",
+      "target": "source",
+      "operation": "replace",
+      "from": "sig: ed25519:6dcf",
+      "to": "sig: ed25519:06dcf",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "signature_nonhex_character",
+      "target": "source",
+      "operation": "replace",
+      "from": "sig: ed25519:6dcf",
+      "to": "sig: ed25519:gdcf",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "signature_uppercase_hex",
+      "target": "source",
+      "operation": "replace",
+      "from": "sig: ed25519:6dcf",
+      "to": "sig: ed25519:6Dcf",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "public_key_short_length",
+      "target": "source",
+      "operation": "replace",
+      "from": "pub: ed25519:ebc1",
+      "to": "pub: ed25519:ebc",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "fingerprint_nonhex_character",
+      "target": "source",
+      "operation": "replace",
+      "from": "key: sha256:52ab",
+      "to": "key: sha256:5zab",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "contract_hash_nonhex_character",
+      "target": "source",
+      "operation": "replace",
+      "from": "hash: sha256:5682",
+      "to": "hash: sha256:z682",
+      "expected_code": "TRAILER_ENCODING"
+    },
+    {
+      "id": "malformed_external_trust_pin_prefix",
+      "target": "trust_pin",
+      "operation": "replace",
+      "from": "sha256:",
+      "to": "sha256x:",
+      "expected_code": "FINGERPRINT_MISMATCH"
     }
   ]
 }
