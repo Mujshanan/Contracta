@@ -91,5 +91,17 @@
       "operation": "attestation_set_mismatch",
       "expected_code": "EVAL_EVIDENCE_BINDING"
     }
+  ],
+  "numeric_parity_vectors": [
+    {
+      "id": "nat_above_u64_maps_to_contract_range",
+      "value_decimal": "18446744073709551616",
+      "expected_code": "EVAL_EVIDENCE_RANGE"
+    },
+    {
+      "id": "very_large_nat_maps_to_contract_range",
+      "value_decimal": "999999999999999999999999999999999999999999999999999999999999999999",
+      "expected_code": "EVAL_EVIDENCE_RANGE"
+    }
   ]
 }
