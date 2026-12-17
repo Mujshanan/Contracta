@@ -14,11 +14,11 @@ class IndependentVerdictTests(unittest.TestCase):
   v=json.loads((GOLD/"golden-vectors.json").read_text())
   cls.contract=verify_signed_contract((GOLD/"minimal.contracta").read_bytes(),(GOLD/"minimal.manifest.json").read_bytes(),v["trust_pin"])
  def bundle(self):
-  raw_log=_canonical(SRC["valid_record"])+b"\\n"
+  raw_log=_canonical(SRC["valid_record"])+b"\n"
   return verify_execution_provenance_with_sources_typed(raw_log,_canonical(SRC["valid_authorization"]),_canonical(SRC["valid_checkpoint"]),[_canonical(SRC["valid_attestation"])],trusted_authorizer_fingerprint=SRC["trusted_authorizer_fingerprint"],trusted_checkpoint_fingerprint=SRC["trusted_checkpoint_fingerprint"],allowed_evaluator_versions=SRC["allowed_evaluator_versions"],trusted_source_policies=SRC["trusted_source_policies"],now_unix=SRC["now_unix"],consumed_nonces=[])
  def log(self,run_id,evidence_digest,source_attestations):
   r={"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":self.contract.digest,"run_id":run_id,"evidence_digest":evidence_digest,"source_attestations":source_attestations,"selected_clause":"pass_small","verdict":"PASS","assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS}
-  r["closure_digest"]="sha256:"+hashlib.sha256(DOMAIN+_canonical(r)).hexdigest();return _canonical(r)+b"\\n"
+  r["closure_digest"]="sha256:"+hashlib.sha256(DOMAIN+_canonical(r)).hexdigest();return _canonical(r)+b"\n"
  def test_unverified_plain_mapping_is_rejected(self):
   with self.assertRaises(ExecutionLogError) as ctx:
    recalculate_execution_log(self.log("run_eval_001","sha256:"+"1"*64,[]),self.contract,{"source_claims":[]},now_unix=FIX["now_unix"],expected_evaluator_semantic_version="contracta.v2.evaluator.v1")
