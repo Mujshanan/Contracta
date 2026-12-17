@@ -12,6 +12,7 @@ on:
       - "docs/contracta-v2-signed-terminal-checkpoint-v1.md"
       - "docs/contracta-v2-execution-provenance-v1.md"
       - "docs/contracta-v2-source-attestation-v1.md"
+      - "docs/contracta-v2-independent-verdict-v1.md"
       - "fixtures/v2/golden/**"
       - ".github/workflows/rust-core.yml"
   pull_request:
