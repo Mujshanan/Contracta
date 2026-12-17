@@ -55,7 +55,6 @@ class IndependentVerdictTests(unittest.TestCase):
 
  def test_positive_signed_provenance_to_all_three_verdicts(self):
   source=GOLD/"at32-e2e.contracta";manifest=GOLD/"at32-e2e.manifest.json"
-  vectors=json.loads((GOLD/"execution-source-attestation-vectors.json").read_text())
   contract=verify_signed_contract(source.read_bytes(),manifest.read_bytes(),"sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c")
   now=FIX["now_unix"]
   source_key=Ed25519PrivateKey.from_private_bytes(bytes(range(32,64)))
