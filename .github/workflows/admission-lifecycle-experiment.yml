@@ -1,0 +1,27 @@
+name: Admission lifecycle experiment
+
+on:
+  pull_request:
+    paths:
+      - "experiments/admission-lifecycle-v0/**"
+      - ".github/workflows/admission-lifecycle-experiment.yml"
+  push:
+    branches:
+      - "research/admission-lifecycle-model-001"
+    paths:
+      - "experiments/admission-lifecycle-v0/**"
+      - ".github/workflows/admission-lifecycle-experiment.yml"
+
+jobs:
+  python-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile reference model and tests
+        run: python -m py_compile experiments/admission-lifecycle-v0/model.py experiments/admission-lifecycle-v0/test_model.py
+      - name: Run lifecycle tests
+        working-directory: experiments/admission-lifecycle-v0
+        run: python -m unittest -v
