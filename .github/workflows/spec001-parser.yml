@@ -2,6 +2,7 @@ name: SPEC-001 parser
 on:
   pull_request:
     paths:
+      - "src/contracta/spec001_trust.py"
       - "src/contracta/spec001.py"
       - "src/contracta/spec001_crypto.py"
       - "pyproject.toml"
@@ -11,6 +12,7 @@ on:
   push:
     branches: ['**']
     paths:
+      - "src/contracta/spec001_trust.py"
       - "src/contracta/spec001.py"
       - "src/contracta/spec001_crypto.py"
       - "pyproject.toml"
