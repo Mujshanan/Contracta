@@ -52,8 +52,7 @@ def _canonical(nodes: Iterable[Node]) -> bytes:
     out = []
     for n in sorted(nodes, key=lambda x: x.path):
         t = n.text.strip()
-        trailer = re.match(r"^@0\.([1-4])\s*(?::=)?\s*(.*)$", t)
-        if trailer and trailer.group(1) in {"1", "2"}: continue
+        if n.path == (0, 1) or n.path == (0, 2): continue
         t = re.sub(r"\s*:=\s*", " := ", t, count=1)
         out.append({"path": list(n.path), "text": t})
     return json.dumps({"spec":"SPEC-001/0.1","nodes":out}, ensure_ascii=False,
@@ -105,8 +104,10 @@ def parse_contract(source: str) -> ParseResult:
             seen.add(path)
             text = (path_match.group(2) or "").strip()
             ns.append(Node(path,text,ln)); prev_i=len(ns)-1; prev_text=text
-            tm = re.match(r"^@0\.([1-4])\s*(?::=)?\s*(.*)$",text)
-            if tm: trailer[f"0.{tm.group(1)}"] = tm.group(2).strip()
+            if path in {(0, 1), (0, 2), (0, 3), (0, 4)}:
+                field = {(0, 1): "0.1", (0, 2): "0.2", (0, 3): "0.3", (0, 4): "0.4"}[path]
+                value_match = re.match(r"^[A-Za-z_]+\s*:=\s*(.*)$", text)
+                if value_match: trailer[field] = value_match.group(1).strip()
         elif line[:1] in (" ","\t") and prev_i is not None and _open(prev_text):
             text = ns[prev_i].text + "\n" + line.lstrip(" \t")
             ns[prev_i] = Node(ns[prev_i].path,text,ns[prev_i].line); prev_text=text
@@ -123,6 +124,8 @@ def parse_contract(source: str) -> ParseResult:
         ordered=sorted(ids)
         if ordered and ordered != list(range(ordered[0],ordered[-1]+1)):
             ds.append(Diagnostic("GAP",f"Non-dense siblings under {parent}: {ordered}",1,1,0))
+    if "0.1" in trailer and not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", trailer["0.1"]):
+        ds.append(Diagnostic("TRAILER_FORMAT","SHA-256 digest requires 64 hex digits",1,1,0))
     if "0.2" in trailer and not re.fullmatch(r"ed25519:[0-9a-fA-F]{128}",trailer["0.2"]):
         ds.append(Diagnostic("TRAILER_FORMAT","Ed25519 signature requires 128 hex digits",1,1,0))
     if "0.3" in trailer and not re.fullmatch(r"ed25519:[0-9a-fA-F]{64}",trailer["0.3"]):
