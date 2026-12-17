@@ -20,7 +20,7 @@ One concrete Python/Rust policy-selection divergence was found and fixed in this
 
 The `type(...)` check in `recalculate_execution_log` therefore proves only that the object has the expected Python class, not that the verifier created it. The README correctly warns that this is not a security boundary against hostile code in the same interpreter.
 
-**Disposition:** Do not expose Python's typed bundle as an authorization boundary in a hostile plugin/agent process. Make Rust the authoritative verifier/recalculator across a process boundary, or move verification and recalculation into one isolated trusted process that never accepts caller-created bundle objects. Python may remain a reference/conformance implementation. A Python module-private token, name mangling, frozen dataclass, or opaque wrapper does not solve same-process hostile-code forgery.
+**Mitigation implemented:** Do not expose Python's typed bundle as an authorization boundary in a hostile plugin/agent process. The Rust `contracta-verifier` worker now performs contract verification, source/run/checkpoint verification, durable nonce consumption, and verdict recalculation inside Rust. Linux service mode accepts Unix-domain-socket requests only from configured kernel peer UIDs. The Python implementation remains forgeable and reference-only. The Rust worker is not a complete production security boundary until deployed under a dedicated OS identity with protected config/ledger/executable paths and independent service review.
 
 ### F-AT32-02 — Trust pins are caller-supplied policy, not self-authenticating configuration
 
@@ -44,11 +44,11 @@ The run/contract binding prevents simple cross-run substitution, but does not pr
 
 ### F-AT32-04 — Cross-language policy ambiguity found and fixed
 
-**Severity: High correctness/security impact; remediation committed, CI pending.**
+**Severity: High correctness/security impact; remediation committed and CI verified.**
 
 Python built a dictionary from source policies, silently keeping the **last** policy for a duplicate `source_id`. Rust selected the **first** matching policy. Conflicting duplicate entries could therefore cause Python and Rust to verify the same source attestation under different trust policy content.
 
-**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. CI passed on code commit `a617a92c7ce58013906ebc49f3928c01960b0c72` (Python: 60 tests; Rust: 36 tests across test targets). The later review-document-only commit does not change executable code.
+**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. Latest CI passed on `dec41b6d500b94644897b1ff74938e68afb5f03e` (Python: 60 tests; Rust: 43 tests across targets, including nonce-ledger and Linux peer-credential tests).
 
 ### F-AT32-05 — Numeric and malformed-policy parity still needs a dedicated boundary catalogue
 
