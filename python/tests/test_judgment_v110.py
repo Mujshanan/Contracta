@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from contracta.judgment_v110 import (
-    ContractaError, canonical_json, strict_loads, validate_ast, validate_evidence,
+    ContractaError, canonical_json, strict_loads, validate_ast, validate_evidence, evaluate_expression,
 )
 
 def minimal_ast():
@@ -62,6 +62,14 @@ class AstTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractaError, "UNKNOWN_FIELDS"):
             validate_ast(ast)
 
+    def test_numeric_comparison_predicate(self):
+        ast = minimal_ast()
+        ast["rules"][0]["predicate"] = {
+            "node": "Call", "op": "gt",
+            "args": [{"node": "Ref", "name": "income"}, {"node": "Int", "value": "40"}],
+        }
+        validate_ast(ast)
+
     def test_non_unconditional_final_rule_rejected(self):
         ast = minimal_ast(); ast["rules"][-1]["unconditional_else"] = False
         with self.assertRaisesRegex(ContractaError, "FINAL_RULE"):
@@ -96,6 +104,13 @@ class EvidenceTests(unittest.TestCase):
                 "income": {"type": "Int", "value": True},
                 "payments": {"type": "Array<Int>", "values": []},
             }))
+
+    def test_exact_percent_evaluation(self):
+        expr = {"node": "Call", "op": "percent", "args": [
+            {"node": "Int", "value": "1"}, {"node": "Int", "value": "3"}
+        ]}
+        from fractions import Fraction
+        self.assertEqual(evaluate_expression(expr, {}), Fraction(100, 3))
 
     def test_array_count_checked(self):
         with self.assertRaisesRegex(ContractaError, "BAD_COUNT"):
