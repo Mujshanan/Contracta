@@ -143,6 +143,19 @@ def verify_contract_signature(
     """Verify the CTIS signature against an out-of-band trusted fingerprint."""
     validate_ast(ast)
     try:
+        required = {"signer_id", "hash_source", "hash_ast", "key", "pub", "sig"}
+        if set(signature) != required or not isinstance(source_bytes, bytes):
+            return False
+        if not re.fullmatch(r"[0-9a-f]{64}", signature["hash_source"]):
+            return False
+        if not re.fullmatch(r"[0-9a-f]{64}", signature["hash_ast"]):
+            return False
+        if not re.fullmatch(r"[0-9a-f]{64}", signature["key"]):
+            return False
+        if not re.fullmatch(r"[0-9a-f]{64}", signature["pub"]):
+            return False
+        if not re.fullmatch(r"[0-9a-f]{128}", signature["sig"]):
+            return False
         public_raw = bytes.fromhex(signature["pub"])
         sig = bytes.fromhex(signature["sig"])
         h_source = source_digest(source_bytes)
