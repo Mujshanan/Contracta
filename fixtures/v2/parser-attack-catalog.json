@@ -19,7 +19,7 @@
       "id": "AT-03",
       "name": "nested_clause",
       "mutation": "Insert a clause-like construct inside a clause value.",
-      "expected": "GRAMMAR"
+      "expected": "GRAMMAR_RULE"
     },
     {
       "id": "AT-04",
