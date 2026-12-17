@@ -146,5 +146,15 @@ class SignedContractTests(unittest.TestCase):
         with self.assertRaises(ContractaSC01Error):
             parse_contract_body(changed_body)
 
+
+    def test_committed_signed_sample_verifies(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2]
+        signed = (root / "experiments/sc01/bar-step-check.signed.contracta").read_text(encoding="utf-8")
+        fingerprint = (root / "experiments/sc01/bar-step-check.fingerprint").read_text(encoding="utf-8").strip()
+        result = verify_signed_contract(signed, fingerprint)
+        self.assertEqual(result.digest, "sha256:a062344667947c414801ac69b833b482661de9c7aa2615a8e1a6bebbaf5d6aa4")
+
 if __name__ == "__main__":
     unittest.main()
