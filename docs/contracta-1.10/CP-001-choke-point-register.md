@@ -13,17 +13,17 @@
 | CP-04 | Evidence provenance | Caller can forge docs/freshness gates | Verifier-produced attestations bound to evidence and policy digest | SEPARATE SCHEMA DRAFT PUBLISHED; CRYPTOGRAPHIC BINDING AND TESTS OPEN |
 | CP-05 | Preconditions and denominator safety | Division by zero or inconsistent guard order | Explicit precondition AST and shared evaluation order | SPECIFIED; PYTHON ORDERED EVALUATION TESTED (PRECONDITION ORDER); BROADER FIXTURES OPEN |
 | CP-06 | Derived mathematical bounds | Valid evidence can abstain before a hard policy failure | Prove declared derived intervals contain all results over primitive domains | PYTHON RUNTIME RANGE CHECK TESTED; STATIC RANGE ANALYZER OPEN |
-| CP-07 | Exact arithmetic | Python/Rust/Lean disagreement or overflow | Shared rational semantics and arithmetic vectors | PYTHON EXACT EXPRESSION EVALUATION TESTED; SHARED VECTORS OPEN |
+| CP-07 | Exact arithmetic | Python/Rust/Lean disagreement or overflow | Shared rational semantics and arithmetic vectors | PYTHON EXACT EXPRESSION EVALUATION TESTED; SEEDED ADVERSARIAL SWEEP ADDED; SHARED CROSS-LANGUAGE VECTORS OPEN |
 | CP-08 | First-match semantics | Rule reordering changes verdict | Ordered rule AST and conflict vectors | PYTHON FIRST-MATCH EVALUATION TESTED; CONFLICT VECTORS OPEN |
 | CP-09 | Resource limits | Denial of service or inconsistent termination | Enforce common static/runtime budgets | PYTHON STATIC EXPRESSION COST AND VALUE BIT CHECKS TESTED; RUNTIME METERING OPEN |
-| CP-10 | Execution-record identity | Verdict detached from contract/evidence/evaluator | Final CTIS record and closure wire schema | OPEN |
+| CP-10 | Execution-record identity | Verdict detached from contract/evidence/evaluator | Final CTIS record and closure wire schema | OPEN; 1.10 EVIDENCE AST-DIGEST BINDING NOT YET ENFORCED |
 
 ## 2. P1 — Cross-language and formal assurance
 
 | ID | Choke point | Required closure | Current state |
 |---|---|---|---|
 | CP-11 | Python/Rust parser agreement | Shared positive/negative surface fixtures | NOT STARTED for 1.10 |
-| CP-12 | Canonical byte agreement | Golden canonical JSON bytes and digests in both implementations | NOT STARTED for 1.10 |
+| CP-12 | Canonical byte agreement | Golden canonical JSON bytes and digests in both implementations | PYTHON DRAFT ROUND-TRIP TESTED; CTIS GOLDEN VECTORS AND RUST AGREEMENT NOT STARTED |
 | CP-13 | Lean semantics | Generic evaluator and first-match soundness theorems | NOT STARTED for 1.10 |
 | CP-14 | Proof/code correspondence | Differential/property tests and explicit correspondence obligations | NOT STARTED |
 | CP-15 | Key lifecycle | Activation, expiry, revocation and historical verification policy | DEFERRED |
