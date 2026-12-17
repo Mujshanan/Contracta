@@ -189,4 +189,20 @@ mod verified_bundle_binding_tests {
         values.clear();
         assert_eq!(first_match(&ast, &values).unwrap(), ("ABSTAIN".into(), "first".into()));
     }
+    #[test]
+    fn oversized_nat_uses_shared_range_error_category() {
+        let c = contract();
+        let f = vectors();
+        let now = f["now_unix"].as_i64().unwrap();
+        for vector in f["numeric_parity_vectors"].as_array().unwrap() {
+            let mut e = bundle(&c, now);
+            e.data["source_claims"][0]["value_decimal"] = vector["value_decimal"].clone();
+            let err = recalculate_execution_log(
+                &log(e.run_id(), &c.digest, e.evidence_digest(), e.source_attestation_digests().to_vec()),
+                &c, &e, now, "contracta.v2.evaluator.v1"
+            ).unwrap_err();
+            assert_eq!(err.code, vector["expected_code"].as_str().unwrap(), "{}", vector["id"]);
+        }
+    }
+
 }
