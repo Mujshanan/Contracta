@@ -128,5 +128,23 @@ class SignedContractTests(unittest.TestCase):
         self.assertEqual(contract_digest(ast), contract_digest(reversed_ast))
 
 
+    def test_canonical_unicode_is_nfc_normalized(self):
+        composed = {"label": "é"}
+        decomposed = {"label": "e\\u0301"}
+        self.assertEqual(canonical_ast_bytes(composed), canonical_ast_bytes(decomposed))
+
+    def test_canonical_nfc_key_collision_rejected(self):
+        with self.assertRaises(ContractaSC01Error):
+            canonical_ast_bytes({"é": 1, "e\\u0301": 2})
+
+    def test_canonical_float_rejected(self):
+        with self.assertRaises(ContractaSC01Error):
+            canonical_ast_bytes({"value": 0.5})
+
+    def test_boolean_is_not_integer_in_parser(self):
+        changed_body = BODY.replace("version: 1", "version: true", 1)
+        with self.assertRaises(ContractaSC01Error):
+            parse_contract_body(changed_body)
+
 if __name__ == "__main__":
     unittest.main()
