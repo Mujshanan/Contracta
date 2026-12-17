@@ -138,3 +138,37 @@ fn rust_v2_parser_matches_shared_rejection_categories() {
         }
     }
 }
+
+
+#[test]
+fn rust_v2_parser_consumes_same_shared_rejection_vectors_as_python() {
+    let root = "../../fixtures/v2/golden";
+    let source = fs::read(format!("{root}/minimal.contracta")).unwrap();
+    let marker = b"END CONTRACTA 2\n";
+    let end = source.windows(marker.len()).position(|w| w == marker).unwrap() + marker.len();
+    let body = String::from_utf8(source[..end].to_vec()).unwrap();
+    let vectors_bytes = fs::read(format!("{root}/rejection-vectors.json")).unwrap();
+    let vectors: Value = serde_json::from_slice(&vectors_bytes).unwrap();
+    assert_eq!(vectors["profile"], "contracta.v2.rejection-vectors");
+
+    for vector in vectors["vectors"].as_array().unwrap() {
+        let id = vector["id"].as_str().unwrap();
+        let operation = vector["operation"].as_str().unwrap();
+        let from = vector["from"].as_str().unwrap();
+        let mut mutated = body.clone();
+        match operation {
+            "replace" => {
+                assert!(mutated.contains(from), "fixture source missing token for {id}");
+                mutated = mutated.replacen(from, vector["to"].as_str().unwrap(), 1);
+            }
+            "remove" => {
+                assert!(mutated.contains(from), "fixture source missing token for {id}");
+                mutated = mutated.replacen(from, "", 1);
+            }
+            other => panic!("unsupported shared vector operation: {other}"),
+        }
+        let error = contracta_core::v2::parse_contract_body(mutated.as_bytes())
+            .expect_err("negative shared fixture must be rejected");
+        assert_eq!(error.code, vector["expected_code"].as_str().unwrap(), "{id}: {error}");
+    }
+}
