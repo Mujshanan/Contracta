@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schema/1.10/ast.schema.json",
+  "title": "Contracta Judgment Language 1.10 Canonical AST",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "language_version", "formatter_version", "contract_revision", "definitions", "identity", "evidence", "rules", "loop", "guarantees"],
+  "properties": {
+    "profile": { "const": "contracta.judgment" },
+    "language_version": { "$ref": "#/$defs/versionPair" },
+    "formatter_version": { "$ref": "#/$defs/versionPair" },
+    "contract_revision": { "$ref": "#/$defs/positiveUIntString" },
+    "definitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["constants", "preconditions"],
+      "properties": {
+        "constants": { "type": "array", "items": { "$ref": "#/$defs/constant" } },
+        "preconditions": { "type": "array", "items": { "$ref": "#/$defs/precondition" } }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_id"],
+      "properties": {
+        "contract_id": { "$ref": "#/$defs/identifier" },
+        "title": { "type": "string" },
+        "domain": { "type": "string" }
+      }
+    },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+    "rules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/rule" } },
+    "loop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_steps", "continue_on"],
+      "properties": {
+        "max_steps": { "const": 1 },
+        "continue_on": { "const": "NONE" }
+      }
+    },
+    "guarantees": { "type": "array", "items": { "$ref": "#/$defs/guarantee" } }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+    "uintString": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+    "positiveUIntString": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+    "intString": { "type": "string", "pattern": "^(0|-?[1-9][0-9]*)$" },
+    "versionPair": {
+      "type": "array", "prefixItems": [{ "type": "integer", "minimum": 0, "maximum": 4294967295 }, { "type": "integer", "minimum": 0, "maximum": 4294967295 }],
+      "minItems": 2, "maxItems": 2
+    },
+    "numeric": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["node", "value"], "properties": { "node": { "const": "Int" }, "value": { "$ref": "#/$defs/intString" } } },
+        { "type": "object", "additionalProperties": false, "required": ["node", "numerator", "denominator"], "properties": { "node": { "const": "Rational" }, "numerator": { "$ref": "#/$defs/intString" }, "denominator": { "$ref": "#/$defs/positiveUIntString" } } }
+      ]
+    },
+    "expression": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["node", "value"], "properties": { "node": { "const": "Int" }, "value": { "$ref": "#/$defs/intString" } } },
+        { "type": "object", "additionalProperties": false, "required": ["node", "numerator", "denominator"], "properties": { "node": { "const": "Rational" }, "numerator": { "$ref": "#/$defs/intString" }, "denominator": { "$ref": "#/$defs/positiveUIntString" } } },
+        { "type": "object", "additionalProperties": false, "required": ["node", "value"], "properties": { "node": { "const": "Bool" }, "value": { "type": "boolean" } } },
+        { "type": "object", "additionalProperties": false, "required": ["node", "name"], "properties": { "node": { "const": "Ref" }, "name": { "$ref": "#/$defs/identifier" } } },
+        { "type": "object", "additionalProperties": false, "required": ["node", "op", "args"], "properties": {
+          "node": { "const": "Call" },
+          "op": { "enum": ["add", "sub", "mul", "min", "max", "abs", "clamp", "ratio", "percent", "sum", "count", "max_of"] },
+          "args": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "$ref": "#/$defs/expression" } }
+        } }
+      ]
+    },
+    "constant": {
+      "type": "object", "additionalProperties": false, "required": ["id", "type", "value"],
+      "properties": { "id": { "$ref": "#/$defs/identifier" }, "type": { "enum": ["Int", "Rational", "Bool"] }, "value": { "$ref": "#/$defs/expression" } }
+    },
+    "precondition": {
+      "type": "object", "additionalProperties": false, "required": ["id", "predicate"],
+      "properties": { "id": { "$ref": "#/$defs/identifier" }, "predicate": { "$ref": "#/$defs/expression" } }
+    },
+    "declaration": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "id", "type", "min", "max", "provenance"],
+          "properties": {
+            "kind": { "const": "scalar" }, "id": { "$ref": "#/$defs/identifier" }, "type": { "const": "Int" },
+            "min": { "$ref": "#/$defs/intString" }, "max": { "$ref": "#/$defs/intString" },
+            "provenance": { "type": "string", "minLength": 1, "maxLength": 128 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "id", "type", "element_min", "element_max", "min_count", "max_count", "provenance"],
+          "properties": {
+            "kind": { "const": "array" }, "id": { "$ref": "#/$defs/identifier" }, "type": { "const": "Array<Int>" },
+            "element_min": { "$ref": "#/$defs/intString" }, "element_max": { "$ref": "#/$defs/intString" },
+            "min_count": { "type": "integer", "minimum": 0, "maximum": 12 }, "max_count": { "type": "integer", "minimum": 0, "maximum": 12 },
+            "provenance": { "type": "string", "minLength": 1, "maxLength": 128 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "id", "type", "expression", "min", "max", "dependencies"],
+          "properties": {
+            "kind": { "const": "derived" }, "id": { "$ref": "#/$defs/identifier" }, "type": { "enum": ["Int", "Rational"] },
+            "expression": { "$ref": "#/$defs/expression" }, "min": { "$ref": "#/$defs/numeric" }, "max": { "$ref": "#/$defs/numeric" },
+            "dependencies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+          }
+        }
+      ]
+    },
+    "rule": {
+      "type": "object", "additionalProperties": false, "required": ["id", "predicate", "verdict"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" }, "predicate": { "$ref": "#/$defs/expression" },
+        "verdict": { "enum": ["PASS", "FAIL", "ABSTAIN"] }, "unconditional_else": { "type": "boolean" }
+      }
+    },
+    "guarantee": {
+      "type": "object", "additionalProperties": false, "required": ["id", "statement"],
+      "properties": { "id": { "$ref": "#/$defs/identifier" }, "statement": { "type": "string", "minLength": 1, "maxLength": 2048 } }
+    }
+  }
+}
