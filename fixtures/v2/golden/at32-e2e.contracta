@@ -1,0 +1,28 @@
+CONTRACTA 2
+[identity]
+1 id: at32_e2e
+2 version: 2
+3 signer: contract_owner
+4 tier: L0
+5 manifest: sha256:21b6ff9d0d3002686995b2ee898d3892c876c38088f5333e44b888b6b1cdfad5
+-- end identity --
+[evidence]
+1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact
+2 field: aux_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact
+-- end evidence --
+[rules]
+1 clause: pass_small verdict: PASS when: curr_norm <= 100
+2 clause: fail_large verdict: FAIL when: curr_norm > 100
+3 clause: default verdict: ABSTAIN when: default
+-- end rules --
+[loop]
+1 max_steps: 1
+-- end loop --
+[guarantees]
+1 requirement: deterministic_evaluator mandatory: true
+-- end guarantees --
+END CONTRACTA 2
+hash: sha256:aec142968c64e407f302563b55942f75ef0d32c391154cda4fd602fdd25a3e63
+sig: ed25519:f5450d795f3f62225307b321ad27643ef79627be264877be4864c9e8c433f8e7db81dc6c765e95558710cd0adeac55fb9e05ca3356f0535eddb966d22d44310e
+pub: ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8
+key: 56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c
