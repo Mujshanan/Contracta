@@ -64,7 +64,7 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
 
 /// Verify source claims, run authorization, execution records, and checkpoint.
 /// Policies, current time, and consumed nonce state are external verifier inputs.
-pubkey fn verify_execution_provenance_with_sources(
+pub fn verify_execution_provenance_with_sources(
  raw_log:&[u8],authorization_raw:&[u8],checkpoint_raw:&[u8],source_attestations:&[Vec<u8>],
  trusted_authorizer:&str,trusted_checkpoint:&str,allowed_evaluators:&[&str],
  source_policies:&Value,now_unix:i64,consumed_nonces:&[String],
