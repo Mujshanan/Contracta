@@ -31,7 +31,7 @@ The trailer is optional. If any trailer path is present, ¶0.0 and all four fiel
 - Ed25519 public key: ed25519: plus exactly 64 hex digits (32 bytes).
 - key: SHA-256 fingerprint of decoded public-key bytes, formatted sha256: plus 64 hex digits.
 - The supplied hash MUST equal SHA-256 of the canonical bytes defined in Section 6. A mismatch produces TRAILER_HASH_MISMATCH and the document is rejected.
-- The signature MUST be an Ed25519 signature over those same canonical bytes. The separate reference verifier MUST reject an invalid signature. Signature verification is not performed by the parser.
+- The signature MUST be an Ed25519 signature over those same canonical bytes. The separate reference verifier MUST reject an invalid signature. It MUST recompute canonical bytes and their digest from the parsed nodes, and independently check the public-key fingerprint before signature verification; it MUST NOT treat a caller-constructed ParseResult as an unforgeable parser capability. Signature verification is not performed by the parser.
 
 Encoding shape is not cryptographic verification. Zero-filled signature fixtures test shape only and MUST NOT be described as verified. A valid signature establishes only that the corresponding private key signed the canonical bytes; it does not establish that the key is trusted or authorized.
 
@@ -53,4 +53,4 @@ Parser diagnostics precede semantic evaluation. Missing, non-finite, or out-of-b
 BAD_GLYPH, GAP, TREE_MISMATCH, CONTINUATION_ERROR, UNNUMBERED_CLAUSE, DUPLICATE_PATH, MALFORMED_PATH, TRAILER_FORMAT, TRAILER_KEY_FINGERPRINT, TRAILER_HASH_MISMATCH, DELIMITER_ERROR.
 
 ## 9. Conformance and maturity
-See SPEC-001-conformance-catalogue.md. The Python parser and separate Ed25519 verifier are reference implementations, not a security boundary. Expression parsing, semantic type checking, key authorization/provisioning/revocation, trusted time, execution attestation, Merkle proofs, and Lean proofs are not implemented by this draft.
+See SPEC-001-conformance-catalogue.md. The Python parser and separate Ed25519 verifier are reference implementations, not a security boundary. The verifier repeats canonical identity and fingerprint checks as defense in depth because Python ParseResult objects are caller-constructible. Expression parsing, semantic type checking, key authorization/provisioning/revocation, trusted time, execution attestation, Merkle proofs, and Lean proofs are not implemented by this draft.
