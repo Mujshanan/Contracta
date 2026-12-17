@@ -69,5 +69,27 @@
       "operation": "wrong_clause",
       "expected_code": "VERDICT_MISMATCH"
     }
+  ],
+  "verified_bundle_negative_vectors": [
+    {
+      "id": "bundle_run_mismatch",
+      "operation": "run_mismatch",
+      "expected_code": "EVAL_EVIDENCE_BINDING"
+    },
+    {
+      "id": "bundle_contract_mismatch",
+      "operation": "contract_mismatch",
+      "expected_code": "EVAL_EVIDENCE_BINDING"
+    },
+    {
+      "id": "bundle_digest_mismatch",
+      "operation": "digest_mismatch",
+      "expected_code": "EVAL_EVIDENCE_BINDING"
+    },
+    {
+      "id": "bundle_attestation_set_mismatch",
+      "operation": "attestation_set_mismatch",
+      "expected_code": "EVAL_EVIDENCE_BINDING"
+    }
   ]
 }
