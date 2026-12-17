@@ -14,6 +14,8 @@
 
 ## Experiment A — Canonical contract
 
+**A1–A3 draft artifacts now exist on this branch:** candidate grammar, typed AST semantics, parser attack catalog, and one signed golden source/manifest/AST vector. They are design/conformance fixtures only; no parser implementation or cross-language parity has yet been demonstrated.
+
 Deliver:
 - frozen ASCII-only grammar;
 - typed AST and canonical serialization;
