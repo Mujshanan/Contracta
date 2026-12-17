@@ -7,7 +7,7 @@ on:
       - "specs/**"
       - ".github/workflows/spec001-parser.yml"
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - "src/contracta/spec001.py"
       - "python/tests/test_spec001.py"
