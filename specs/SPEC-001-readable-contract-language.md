@@ -34,7 +34,7 @@ The trailer is optional. If any trailer path is present, ¶0.0 and all four fiel
 Encoding shape is not cryptographic verification. Zero-filled signature fixtures test shape only and MUST NOT be described as verified.
 
 ## 6. Canonical representation
-Canonical UTF-8 JSON has lexicographically serialized object keys, no insignificant whitespace, direct UTF-8 characters, RFC 8259 string escaping, and nodes sorted by integer path tuple. Each node has path (integer array) and text. Connector glyphs, blank lines, guide lines, and spacing around the first := are excluded. Trailer hash and sig nodes are omitted; pub and key remain. SHA-256 is computed over canonical bytes. This draft defines a single root digest, not a Merkle tree.
+Canonical UTF-8 JSON has lexicographically serialized object keys, no insignificant whitespace, direct UTF-8 characters, RFC 8259 string escaping, and nodes sorted by integer path tuple. The canonical object binds the delimiter contract identifier and each node's path (integer array) and text. Connector glyphs, blank lines, guide lines, and spacing around the first := outside quoted strings are excluded. Trailer hash and sig nodes are omitted; pub and key remain. SHA-256 is computed over canonical bytes. This draft defines a single root digest, not a Merkle tree.
 
 ## 7. Verdict boundary
 Parser diagnostics precede semantic evaluation. Missing, non-finite, or out-of-bounds evidence is intended to yield ABSTAIN at a separate preflight/evaluation layer. Valid admitted evidence uses first-match rule order; ordinary rule failure yields FAIL. Parser itself never emits PASS/FAIL/ABSTAIN. Division MUST be guarded or lazy; derived expressions MUST NOT be eagerly evaluated before preconditions.
