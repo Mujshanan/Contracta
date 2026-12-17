@@ -111,6 +111,26 @@ class EvaluationPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractaError, "DEPENDENCY_SET_MISMATCH"):
             evaluate_contract(ast, env(60))
 
+    def test_precondition_cannot_depend_on_derived_value(self):
+        ast = base_ast()
+        ast["evidence"].append({
+            "kind": "derived", "id": "double_income", "type": "Int",
+            "expression": {"node": "Call", "op": "mul", "args": [
+                {"node": "Ref", "name": "income"}, {"node": "Int", "value": "2"}
+            ]},
+            "min": {"node": "Int", "value": "2"},
+            "max": {"node": "Int", "value": "200"},
+            "dependencies": ["income"],
+        })
+        ast["definitions"]["preconditions"] = [{
+            "id": "bad_order",
+            "predicate": {"node": "Call", "op": "gt", "args": [
+                {"node": "Ref", "name": "double_income"}, {"node": "Int", "value": "0"}
+            ]},
+        }]
+        with self.assertRaisesRegex(ContractaError, "PRECONDITION_DEPENDS_ON_DERIVED"):
+            evaluate_contract(ast, env(60))
+
     def test_evidence_failure_abstains(self):
         result = evaluate_contract(base_ast(), env(0))
         self.assertEqual(result["verdict"], "ABSTAIN")
