@@ -328,3 +328,36 @@ fn rust_v2_consumes_shared_signed_rejection_vectors_with_exact_categories() {
         assert_eq!(error.code, vector["expected_code"].as_str().unwrap(), "{id}");
     }
 }
+
+
+#[test]
+fn rust_v2_consumes_shared_manifest_rejection_vectors_with_exact_categories() {
+    let root = "../../fixtures/v2/golden";
+    let source = fs::read(format!("{root}/minimal.contracta")).unwrap();
+    let manifest = fs::read_to_string(format!("{root}/minimal.manifest.json")).unwrap();
+    let vectors: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/manifest-rejection-vectors.json")).unwrap()
+    ).unwrap();
+    assert_eq!(vectors["profile"], "contracta.v2.manifest-rejection-vectors");
+    let pin = "sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93";
+
+    for vector in vectors["vectors"].as_array().unwrap() {
+        let id = vector["id"].as_str().unwrap();
+        let operation = vector["operation"].as_str().unwrap();
+        let mut candidate = manifest.clone();
+        match operation {
+            "replace" => {
+                let from = vector["from"].as_str().unwrap();
+                let to = vector["to"].as_str().unwrap();
+                assert!(candidate.contains(from), "fixture source missing token for {id}");
+                candidate = candidate.replacen(from, to, 1);
+            }
+            "append" => candidate.push_str(vector["to"].as_str().unwrap()),
+            other => panic!("unsupported manifest vector operation: {other}"),
+        }
+        let error = contracta_core::v2::verify_signed_contract(
+            &source, candidate.as_bytes(), pin, None
+        ).unwrap_err();
+        assert_eq!(error.code, vector["expected_code"].as_str().unwrap(), "{id}");
+    }
+}
