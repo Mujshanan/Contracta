@@ -137,6 +137,11 @@ fn main() {
         let config_bytes = std::fs::read(&config_path).map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
         let config: TrustConfig = serde_json::from_slice(&config_bytes)
             .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
+        let canonical_config = serde_json::to_vec(&config)
+            .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
+        if canonical_config != config_bytes {
+            return Err(("TRUST_CONFIG".into(), "trust config must be canonical JSON (also rejects duplicate map keys)".into()));
+        }
         if config.nonce_ledger_path.as_os_str().is_empty() || !config.nonce_ledger_path.is_absolute() {
             return Err(("TRUST_CONFIG".into(), "nonce ledger path must be absolute".into()));
         }
