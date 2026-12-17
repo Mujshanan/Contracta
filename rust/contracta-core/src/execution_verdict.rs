@@ -13,7 +13,7 @@ fn compare(a: u64, op: &str, b: u64) -> Result<bool, ExecutionLogError> {
 fn parse_nat(v: &Value) -> Result<u64, ExecutionLogError> {
     let s = v.as_str().ok_or_else(|| ExecutionLogError { code: "EVAL_EVIDENCE_ENCODING", message: "nat evidence must be a decimal string".into() })?;
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) || (s.len() > 1 && s.starts_with('0')) { return reject("EVAL_EVIDENCE_ENCODING", "noncanonical nat evidence"); }
-    s.parse().map_err(|_| ExecutionLogError { code: "EVAL_EVIDENCE_ENCODING", message: "nat evidence exceeds u64".into() })
+    s.parse().map_err(|_| ExecutionLogError { code: "EVAL_EVIDENCE_RANGE", message: "nat evidence exceeds the supported contract range".into() })
 }
 fn validated_evidence(ast: &Value, claims: &[Value], digest: &str, run_id: &str, now: i64) -> Result<std::collections::BTreeMap<String, u64>, ExecutionLogError> {
     let decls = ast["evidence"].as_array().ok_or_else(|| ExecutionLogError { code: "EVAL_CONTRACT", message: "evidence declarations missing".into() })?;
