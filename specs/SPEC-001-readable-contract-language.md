@@ -69,6 +69,30 @@ A successful transition increments root epoch by exactly one, changes the pinned
 
 The reference SQLite store migrates the previous policy-state schema by creating root-state/history tables and initializing existing root epochs to zero without changing accepted sequence or policy digest. The migration does not reset trust state. The recovery authority's key lifecycle and external protection of its private key are outside this specification draft.
 
+
+
+### 5.3 External monotonic anchor boundary (experimental reference layer)
+
+The SQLite policy-state database is a local cache and MUST NOT be treated as rollback-resistant against a privileged attacker. A deployment requiring privileged-rollback protection MUST configure an independent `ExternalMonotonicAnchor` authority.
+
+The authority stores a complete `AnchoredPolicyState` per policy ID:
+
+- policy ID;
+- current root fingerprint;
+- accepted policy sequence and policy digest;
+- root epoch;
+- last root-transition digest (null only at root epoch zero).
+
+The state digest is SHA-256 over the exact canonical JSON representation identified by `SPEC-001-ANCHOR-STATE/1`. The authority returns a monotonically increasing generation and the digest of the stored state. Compare-and-set MUST atomically check policy ID, expected generation, and expected prior state digest before advancing to the next complete state.
+
+The host MUST authenticate the anchor service and its responses, protect service credentials, and ensure the authority's monotonic generation survives failover, backup restoration, and administrative recovery. A second ordinary database under the same privileged administrative boundary is not an independent anchor. A local file, Git commit, hash chain, or SQLite WAL is not an acceptable substitute.
+
+Before trusting local state, the coordinator MUST compare all locally stored policy/root fields with the external authoritative record. Missing, malformed, unavailable, stale, or mismatching anchor state MUST produce ABSTAIN. The initial anchor record MUST be provisioned through a separate operator-controlled bootstrap ceremony; the application MUST NOT silently self-provision a new trust anchor from local SQLite contents.
+
+For updates, the coordinator performs external compare-and-set before updating the local SQLite cache. If the external commit succeeds but the local update fails, the two states disagree and subsequent checks MUST ABSTAIN. Automated rollback to the older local state is forbidden. An explicit reconciliation procedure must verify the authoritative external record and reconstruct or repair the local cache. This two-system protocol does not claim distributed atomicity.
+
+The Python `ExternalMonotonicAnchor` protocol defines the required adapter boundary. `InMemoryMonotonicAnchor` exists only as a deterministic test double and MUST NOT be used as a security control. No production remote service, hardware-backed monotonic counter, or provider-specific authentication adapter is included in this draft.
+
 ## 6. Canonical representation
 Canonical UTF-8 JSON has lexicographically serialized object keys, no insignificant whitespace, direct UTF-8 characters, RFC 8259 string escaping, and nodes sorted by integer path tuple. The canonical object binds the delimiter contract identifier and each node's path (integer array) and text. Connector glyphs, blank lines, guide lines, and spacing around the first := outside quoted strings are excluded. Trailer hash and sig nodes are omitted; pub and key remain. SHA-256 is computed over canonical bytes. This draft defines a single root digest, not a Merkle tree.
 
