@@ -12,7 +12,7 @@ class IndependentVerdictTests(unittest.TestCase):
   v=json.loads((GOLD/"golden-vectors.json").read_text())
   cls.contract=verify_signed_contract((GOLD/"minimal.contracta").read_bytes(),(GOLD/"minimal.manifest.json").read_bytes(),v["trust_pin"])
  def claim(self,value="50",**kw):
-  c={"contract_digest":self.contract.digest,"source_id":"solver","evidence_id":"curr_norm","unit":"count","value_decimal":value,"uncertainty_decimal":"0","measured_at_unix":FIX["now_unix"]};c.update(kw);return c
+  c={"run_id":"run_eval_001","contract_digest":self.contract.digest,"source_id":"solver","evidence_id":"curr_norm","unit":"count","value_decimal":value,"uncertainty_decimal":"0","measured_at_unix":FIX["now_unix"]};c.update(kw);return c
  def log(self,verdict="PASS",clause="pass_small"):
   r={"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":self.contract.digest,"run_id":"run_eval_001","evidence_digest":"sha256:"+"1"*64,"source_attestations":[],"selected_clause":clause,"verdict":verdict,"assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS}
   r["closure_digest"]="sha256:"+hashlib.sha256(DOMAIN+_canonical(r)).hexdigest();return _canonical(r)+b"\n"
