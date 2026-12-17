@@ -1,0 +1,50 @@
+{
+  "evidence": [
+    {
+      "field_id": "curr_norm",
+      "freshness_ms": 1000,
+      "lower": 0,
+      "quantity_type": "nat",
+      "source_id": "solver",
+      "uncertainty": "exact",
+      "unit": "count",
+      "upper": 1000000
+    }
+  ],
+  "guarantees": [
+    {
+      "mandatory": true,
+      "requirement_id": "deterministic_evaluator"
+    }
+  ],
+  "identity": {
+    "contract_id": "demo_contract",
+    "examination_manifest_digest": "sha256:cab34a6499fe922005113471a08e2c11074dd26c0f10bebe30eb0d15ea64cf24",
+    "signer_id": "owner",
+    "tier": "L0"
+  },
+  "loop": {
+    "max_steps": 1
+  },
+  "protocol": "contracta",
+  "rules": [
+    {
+      "clause_id": "pass_small",
+      "condition": {
+        "field_id": "curr_norm",
+        "kind": "compare",
+        "operator": "<=",
+        "value": 100
+      },
+      "verdict": "PASS"
+    },
+    {
+      "clause_id": "default",
+      "condition": {
+        "kind": "default"
+      },
+      "verdict": "ABSTAIN"
+    }
+  ],
+  "version": 2
+}
