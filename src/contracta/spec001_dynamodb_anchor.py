@@ -53,9 +53,12 @@ class DynamoDBMonotonicAnchor:
     ) -> "DynamoDBMonotonicAnchor":
         """Create an AWS SDK client using its standard credential chain.
 
-        Static access keys are deliberately not accepted. The SDK supplies
-        SigV4 signing and TLS certificate verification. A custom endpoint is
-        allowed only over HTTPS; local emulators should inject a test client.
+        No credential arguments are accepted; boto3 resolves credentials via
+        its standard provider chain. Production must use a short-lived workload
+        role (for example, OIDC/web identity or an instance/task role), not
+        long-lived IAM user keys. The SDK supplies SigV4 and TLS verification.
+        A custom endpoint is allowed only over HTTPS; inject test clients for
+        local emulators.
         """
         if not isinstance(region_name, str) or not region_name.strip():
             raise ValueError("an explicit AWS region is required")
