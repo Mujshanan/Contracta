@@ -1,0 +1,62 @@
+{
+  "profile": "contracta.v2.signed-rejection-vectors",
+  "version": 1,
+  "source_fixture": "minimal.contracta",
+  "manifest_fixture": "minimal.manifest.json",
+  "vectors": [
+    {
+      "id": "contract_digest_mismatch",
+      "target": "source",
+      "operation": "replace",
+      "from": "hash: sha256:5",
+      "to": "hash: sha256:0",
+      "expected_code": "DIGEST_MISMATCH"
+    },
+    {
+      "id": "signature_invalid",
+      "target": "source",
+      "operation": "replace",
+      "from": "sig: ed25519:6",
+      "to": "sig: ed25519:0",
+      "expected_code": "SIGNATURE_INVALID"
+    },
+    {
+      "id": "embedded_fingerprint_mismatch",
+      "target": "source",
+      "operation": "replace",
+      "from": "key: sha256:52ab",
+      "to": "key: sha256:02ab",
+      "expected_code": "FINGERPRINT_MISMATCH"
+    },
+    {
+      "id": "extra_trailer_after_contract",
+      "target": "source",
+      "operation": "append",
+      "to": "hash: sha256:0000000000000000000000000000000000000000000000000000000000000000\n",
+      "expected_code": "TRAILER_SHAPE"
+    },
+    {
+      "id": "manifest_core_binding_mismatch",
+      "target": "manifest",
+      "operation": "replace",
+      "from": "fixture_generator",
+      "to": "changed_generator",
+      "expected_code": "DIGEST_MISMATCH"
+    },
+    {
+      "id": "manifest_noncanonical_newline",
+      "target": "manifest",
+      "operation": "append",
+      "to": "\n",
+      "expected_code": "CANONICALIZATION"
+    },
+    {
+      "id": "external_trust_pin_mismatch",
+      "target": "trust_pin",
+      "operation": "replace",
+      "from": "sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93",
+      "to": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_code": "FINGERPRINT_MISMATCH"
+    }
+  ]
+}
