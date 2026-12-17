@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 import hashlib
+
 from contracta.spec001 import parse_contract
 
 BASE = """CONTRACT edge_reserve_guard
@@ -11,46 +13,112 @@ BASE = """CONTRACT edge_reserve_guard
 └── ¶2.2 reserve_wh : [0, 100000]
 END CONTRACT
 """
-def codes(s): return {d.code for d in parse_contract(s).diagnostics}
+
+
+def codes(source: str) -> set[str]:
+    return {diagnostic.code for diagnostic in parse_contract(source).diagnostics}
+
 
 def test_valid_document():
-    r=parse_contract(BASE)
-    assert r.ok and r.contract_id=="edge_reserve_guard" and len(r.digest_sha256)==64
+    result = parse_contract(BASE)
+    assert result.ok
+    assert result.contract_id == "edge_reserve_guard"
+    assert len(result.digest_sha256) == 64
 
-def test_bad_glyphs():
-    assert "BAD_GLYPH" in codes(BASE.replace("CONTRACT edge","§ CONTRACT edge"))
-    assert "BAD_GLYPH" in codes(BASE.replace("identity","identity ±"))
 
-def test_duplicate_and_gap():
-    assert "DUPLICATE_PATH" in codes(BASE.replace("END CONTRACT","¶2.2 duplicate\nEND CONTRACT"))
-    assert "GAP" in codes(BASE.replace("¶2.2 reserve","¶2.3 reserve"))
+def test_bad_glyph_reports_utf8_byte_offset():
+    source = BASE.replace("identity", "éidentity")
+    result = parse_contract(source)
+    diagnostic = next(d for d in result.diagnostics if d.code == "BAD_GLYPH")
+    prefix = source.split("é", 1)[0]
+    assert diagnostic.byte_offset == len(prefix.encode("utf-8"))
+    assert diagnostic.line == 2
 
-def test_tree_mismatch_and_free_clause():
-    assert "TREE_MISMATCH" in codes(BASE.replace("├── ¶1.1","│   ├── ¶1.1"))
-    assert "UNNUMBERED_CLAUSE" in codes(BASE.replace("END CONTRACT","free clause\nEND CONTRACT"))
 
-def test_dangling_operator():
-    assert "CONTINUATION_ERROR" in codes(BASE.replace('"edge_reserve_guard"','value +'))
+def test_forbidden_section_and_plus_minus_glyphs():
+    assert "BAD_GLYPH" in codes(BASE.replace("CONTRACT edge", "§ CONTRACT edge"))
+    assert "BAD_GLYPH" in codes(BASE.replace("identity", "identity ±"))
 
-def test_presentation_invariance():
-    a=parse_contract(BASE)
-    b=parse_contract(BASE.replace("¶1.0 identity","\n│\n¶1.0   identity"))
-    assert a.digest_sha256==b.digest_sha256
 
-def test_signature_byte_length():
-    good=BASE.replace("END CONTRACT","¶0.2 sig := ed25519:"+"00"*64+"\nEND CONTRACT")
-    bad=BASE.replace("END CONTRACT","¶0.2 sig := ed25519:"+"00"*32+"\nEND CONTRACT")
-    assert parse_contract(good).ok
-    assert "TRAILER_FORMAT" in codes(bad)
+def test_malformed_path():
+    assert "MALFORMED_PATH" in codes(BASE.replace("¶1.0 identity", "¶1 identity"))
 
-def test_public_key_fingerprint():
-    pub=bytes.fromhex("11"*32); fp=hashlib.sha256(pub).hexdigest()
-    trailer=f"¶0.3 pub := ed25519:{pub.hex()}\n¶0.4 key := sha256:{fp}\n"
-    good=parse_contract(BASE.replace("END CONTRACT",trailer+"END CONTRACT"))
-    bad=parse_contract(BASE.replace("END CONTRACT",trailer.replace(fp,"22"*32)+"END CONTRACT"))
-    assert good.ok and "TRAILER_KEY_FINGERPRINT" in {d.code for d in bad.diagnostics}
 
-def test_hash_and_signature_omitted_but_pub_bound():
-    one=BASE.replace("END CONTRACT","¶0.1 hash := sha256:"+"01"*32+"\n¶0.2 sig := ed25519:"+"02"*64+"\nEND CONTRACT")
-    two=BASE.replace("END CONTRACT","¶0.1 hash := sha256:"+"03"*32+"\n¶0.2 sig := ed25519:"+"04"*64+"\nEND CONTRACT")
-    assert parse_contract(one).digest_sha256==parse_contract(two).digest_sha256
+def test_duplicate_path_and_gap():
+    assert "DUPLICATE_PATH" in codes(
+        BASE.replace("END CONTRACT", "¶2.2 duplicate\nEND CONTRACT")
+    )
+    assert "GAP" in codes(BASE.replace("¶2.2 reserve", "¶2.3 reserve"))
+    assert "GAP" in codes(BASE.replace("¶2.1 charge", "¶2.2 charge"))
+
+
+def test_connector_depth_mismatch():
+    assert "TREE_MISMATCH" in codes(BASE.replace("├── ¶1.1", "│   ├── ¶1.1"))
+
+
+def test_free_standing_clause():
+    assert "UNNUMBERED_CLAUSE" in codes(BASE.replace("END CONTRACT", "free clause\nEND CONTRACT"))
+
+
+def test_dangling_operator_before_next_node_and_at_eof():
+    changed = BASE.replace('├── ¶1.1 name := "edge_reserve_guard"', "├── ¶1.1 name := value +")
+    assert "CONTINUATION_ERROR" in codes(changed)
+    eof = BASE.replace("END CONTRACT", "¶4.0 final := value +\nEND CONTRACT")
+    assert "CONTINUATION_ERROR" in codes(eof)
+
+
+def test_valid_indented_continuation_is_preserved():
+    source = BASE.replace(
+        '├── ¶1.1 name := "edge_reserve_guard"',
+        '├── ¶1.1 name := "first line\n      second line"',
+    )
+    result = parse_contract(source)
+    assert result.ok
+    assert 'first line\nsecond line' in result.nodes[1].text
+
+
+def test_presentation_invariance_and_assignment_inside_string():
+    a = BASE.replace("name := ", "name:= ")
+    b = BASE.replace("name := ", "name := ")
+    assert parse_contract(a).digest_sha256 == parse_contract(b).digest_sha256
+    quoted_a = BASE.replace('"edge_reserve_guard"', '"literal := token"')
+    quoted_b = BASE.replace('"edge_reserve_guard"', '"literal:= token"')
+    assert parse_contract(quoted_a).digest_sha256 != parse_contract(quoted_b).digest_sha256
+
+
+def test_hash_and_signature_omitted_from_canonical_identity():
+    one = BASE.replace(
+        "END CONTRACT",
+        "¶0.0 trailer\n├── ¶0.1 hash := sha256:" + "01" * 32
+        + "\n├── ¶0.2 sig := ed25519:" + "02" * 64
+        + "\n├── ¶0.3 pub := ed25519:" + "00" * 32
+        + "\n└── ¶0.4 key := sha256:" + hashlib.sha256(bytes(32)).hexdigest()
+        + "\nEND CONTRACT",
+    )
+    two = one.replace("01" * 32, "03" * 32).replace("02" * 64, "04" * 64)
+    assert parse_contract(one).ok and parse_contract(two).ok
+    assert parse_contract(one).digest_sha256 == parse_contract(two).digest_sha256
+
+
+def test_public_key_fingerprint_mismatch():
+    pub = bytes.fromhex("11" * 32)
+    fingerprint = hashlib.sha256(pub).hexdigest()
+    trailer = (
+        f"¶0.0 trailer\n├── ¶0.1 hash := sha256:{'00' * 32}\n"
+        f"├── ¶0.2 sig := ed25519:{'00' * 64}\n"
+        f"├── ¶0.3 pub := ed25519:{pub.hex()}\n"
+        f"└── ¶0.4 key := sha256:{fingerprint}\n"
+    )
+    assert parse_contract(BASE.replace("END CONTRACT", trailer + "END CONTRACT")).ok
+    bad = trailer.replace(fingerprint, "22" * 32)
+    assert "TRAILER_KEY_FINGERPRINT" in codes(BASE.replace("END CONTRACT", bad + "END CONTRACT"))
+
+
+def test_incomplete_trailer_rejected():
+    trailer = "¶0.0 trailer\n├── ¶0.1 hash := sha256:" + "00" * 32 + "\n"
+    assert "TRAILER_FORMAT" in codes(BASE.replace("END CONTRACT", trailer + "END CONTRACT"))
+
+
+def test_delimiter_errors():
+    assert "DELIMITER_ERROR" in codes(BASE.replace("END CONTRACT", "CONTRACT duplicate\nEND CONTRACT"))
+    assert "DELIMITER_ERROR" in codes(BASE.replace("END CONTRACT", "END CONTRACT\nextra"))
