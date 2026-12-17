@@ -1,0 +1,14 @@
+{
+  "profile": "contracta.v2.golden-vectors",
+  "version": 1,
+  "fixture": "minimal.contracta",
+  "trust_pin": "sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93",
+  "public_key": "ebc198b8b8bfae7723278c3b31629f29de72829797ccc8c2ccce6d9436a4cff2",
+  "contract_core_digest": "sha256:23291861b0d280da58448fa026cdda7fcdb30f90f2b85afbba95645b012a3d2f",
+  "manifest_digest": "sha256:cab34a6499fe922005113471a08e2c11074dd26c0f10bebe30eb0d15ea64cf24",
+  "contract_digest": "sha256:90f6caa9e9cc9dc08aaa4ccd8abc654a67e02a522d71f30bdf00b074669c78f6",
+  "signature": "8c95c410ca4983df50aad6531808c5ce2421badfd59d9912efb12cd13cdf2d220b247bb25516c241b379e7c3be09007cdf667dab844ec15ebaeea3a4514bf507",
+  "canonical_ast_file": "minimal.canonical-ast.json",
+  "manifest_file": "minimal.manifest.json",
+  "test_key_note": "The signing key is a deterministic test-only key and must never be trusted or used outside conformance tests."
+}
