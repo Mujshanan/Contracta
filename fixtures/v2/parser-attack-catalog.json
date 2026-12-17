@@ -149,9 +149,9 @@
     },
     {
       "id": "AT-25",
-      "name": "duplicate_normalized_identifier",
-      "mutation": "Create identifiers that collide under the profile's normalization policy.",
-      "expected": "LEXICAL_IDENTIFIER"
+      "name": "duplicate_identifier",
+      "mutation": "Repeat an identifier where the grammar requires uniqueness.",
+      "expected": "GRAMMAR_DUPLICATE"
     },
     {
       "id": "AT-26",
