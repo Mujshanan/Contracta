@@ -39,6 +39,16 @@ class SourceAttestationTests(unittest.TestCase):
    elif op=="unknown_calibration":p[0]["allowed_calibration_digests"]=[]
    elif op=="unknown_unit":p[0]["quantities"]["displacement"]=["m"]
    elif op=="replay_nonce":consumed=[a["nonce"]]
+   elif op=="max_age_bool":p[0]["max_age_seconds"]=True
+   elif op=="max_age_float":p[0]["max_age_seconds"]=1.0
+   elif op=="max_age_overflow":p[0]["max_age_seconds"]=1<<63
+   elif op=="future_skew_negative":p[0]["future_skew_seconds"]=-1
+   elif op=="future_skew_string":p[0]["future_skew_seconds"]="60"
+   elif op=="measured_at_bool":a["measured_at_unix"]=True
+   elif op=="measured_at_float":a["measured_at_unix"]=1.0
+   elif op=="measured_at_negative":a["measured_at_unix"]=-1
+   elif op=="measured_at_overflow":a["measured_at_unix"]=1<<63
+   elif op=="negative_now":now=-1
    else:self.fail(op)
    with self.subTest(vector=v["id"]):
     with self.assertRaises(ExecutionLogError) as ctx:self.run_verify(a,p,now,consumed)
