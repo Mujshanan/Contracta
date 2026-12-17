@@ -29,6 +29,7 @@ OPS = {
     "min": (2, 2), "max": (2, 2), "abs": (1, 1),
     "clamp": (3, 3), "ratio": (2, 2), "percent": (2, 2),
     "sum": (1, 1), "count": (1, 1), "max_of": (1, 1),
+    "lt": (2, 2), "lte": (2, 2), "gt": (2, 2), "gte": (2, 2), "eq": (2, 2), "ne": (2, 2),
 }
 
 
@@ -213,6 +214,10 @@ def _expr_type(expr: Any, env: Mapping[str, str], depth: int = 0, count: list[in
         if any(t not in numeric for t in types):
             raise ContractaError("TYPE_ERROR:clamp")
         return "Rational" if "Rational" in types else "Int"
+    if op in {"lt", "lte", "gt", "gte", "eq", "ne"}:
+        if any(t not in numeric for t in types):
+            raise ContractaError(f"TYPE_ERROR:{op}")
+        return "Bool"
     if any(t not in numeric for t in types):
         raise ContractaError(f"TYPE_ERROR:{op}")
     if op in {"ratio", "percent"} or "Rational" in types:
@@ -234,6 +239,8 @@ def validate_ast(ast: Any) -> dict[str, Any]:
             raise ContractaError(f"BAD_VERSION_PAIR:{field}")
     _int_text(ast["contract_revision"], "contract_revision", positive=True)
     _keys(ast["definitions"], {"constants", "preconditions"}, where="definitions")
+    if not isinstance(ast["definitions"]["constants"], list) or not isinstance(ast["definitions"]["preconditions"], list):
+        raise ContractaError("BAD_DEFINITIONS_CONTAINER")
     _keys(ast["identity"], {"contract_id"}, {"title", "domain"}, "identity")
     _keys(ast["loop"], {"max_steps", "continue_on"}, where="loop")
     if ast["loop"] != {"max_steps": 1, "continue_on": "NONE"}:
@@ -409,6 +416,12 @@ def evaluate_expression(expr: Mapping[str, Any], values: Mapping[str, Any]) -> A
     if op == "min": return min(args)
     if op == "max": return max(args)
     if op == "abs": return abs(args[0])
+    if op == "lt": return args[0] < args[1]
+    if op == "lte": return args[0] <= args[1]
+    if op == "gt": return args[0] > args[1]
+    if op == "gte": return args[0] >= args[1]
+    if op == "eq": return args[0] == args[1]
+    if op == "ne": return args[0] != args[1]
     if op == "clamp":
         if args[1] > args[2]: raise ContractaError("INVALID_CLAMP_BOUNDS")
         return min(max(args[0], args[1]), args[2])
