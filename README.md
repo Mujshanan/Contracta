@@ -32,8 +32,9 @@ See [language design](docs/language-design.md), [semantics](docs/semantics.md), 
 ## Rust Core status
 
 A first Rust crate is available at [rust/contracta-core](rust/contracta-core/). It currently provides:
-- strict JSON deserialization into Contracta Core AST types;
-- static validation for IDs, version, unique rule names, predicate limits, integer domains, contraction ratios, envelope bounds, and digest syntax;
-- a golden-vector fixture loader and initial validator tests.
+- strict JSON deserialization into Contracta Core AST types, including duplicate-key rejection;
+- typed input errors, static validation for identifiers, version, rule names, predicate limits, arbitrary-precision integer domains, contraction ratios, envelope bounds, and digest syntax;
+- a fail-closed evaluator for all v1 predicate variants, strong-Kleene UNKNOWN handling, verdict aggregation, and trusted evidence preflight short-circuiting;
+- initial evaluator/error-handling tests and a GitHub Actions workflow for formatting and tests.
 
-It does **not** yet implement canonical hashing, predicate evaluation, reuse decisions, or audit JSONL. The Rust crate has not yet been compiled or test-run in CI; treat it as an implementation draft until those checks pass.
+Canonical hashing, cache/reuse decisions, structured JSONL audit output, Python bindings, and Lean proofs remain unimplemented. The GitHub Actions workflow has been added, but no run has yet been observed; compilation and tests therefore remain unverified.
