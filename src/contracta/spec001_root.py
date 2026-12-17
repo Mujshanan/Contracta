@@ -226,6 +226,7 @@ def apply_root_transition_with_current_key(
             expected_root_fingerprint=stored_fingerprint,
             expected_root_epoch=root_epoch,
             next_root_fingerprint=verified.next_root_fingerprint_sha256,
+            next_root_public_key_hex=verified.next_root_public_key_hex,
             next_root_epoch=verified.root_epoch,
             transition_digest=verified.digest_sha256,
             mode=verified.mode,
