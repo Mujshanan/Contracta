@@ -204,6 +204,29 @@ fn load_config(path: &std::path::Path) -> Result<TrustConfig, (String, String)> 
     if config.nonce_ledger_path.as_os_str().is_empty() || !config.nonce_ledger_path.is_absolute() {
         return Err(("TRUST_CONFIG".into(), "nonce ledger path must be absolute".into()));
     }
+    if config.contract_signer_fingerprint.is_empty()
+        || config.authorizer_fingerprint.is_empty()
+        || config.checkpoint_fingerprint.is_empty()
+        || config.evaluator_semantic_version.is_empty()
+        || config.allowed_evaluator_versions.is_empty() {
+        return Err(("TRUST_CONFIG".into(), "trust pins and evaluator allowlist must be nonempty".into()));
+    }
+    let mut source_ids = std::collections::BTreeSet::new();
+    for policy in &config.source_policies {
+        if policy.source_id.trim().is_empty()
+            || !source_ids.insert(policy.source_id.as_str())
+            || policy.fingerprint.is_empty()
+            || policy.quantities.is_empty()
+            || policy.allowed_methods.is_empty()
+            || policy.allowed_calibration_digests.is_empty()
+            || policy.max_age_seconds < 0
+            || policy.future_skew_seconds < 0 {
+            return Err(("TRUST_CONFIG".into(), "source policy is incomplete, invalid, or has duplicate source_id".into()));
+        }
+    }
+    if config.source_policies.is_empty() {
+        return Err(("TRUST_CONFIG".into(), "at least one source policy is required".into()));
+    }
     Ok(config)
 }
 
