@@ -78,7 +78,7 @@ The v2 text profile is ASCII-only, including structural markers. Unicode display
 
 Identifiers match `[a-z][a-z0-9_]{0,63}`. Section names and keywords are fixed lowercase ASCII tokens. Integers are canonical nonnegative decimal: `0` or a nonzero digit followed by digits; no plus sign, leading zero, decimal point, exponent, or separator. Units are identifiers from a versioned unit registry. Operators are selected from the grammar; arbitrary expressions are forbidden.
 
-Free text is permitted only in explicitly non-executed guarantee-note fields. It remains ASCII and is excluded from rule evaluation. All fields affecting execution, tier, bounds, evidence source, exam size, or guarantees are typed and grammar-checked.
+Free text is prohibited in signed grammar v1. Review annotations must be placed in a separately hashed artifact bound by the examination manifest. All fields affecting execution, tier, bounds, evidence source, exam size, or guarantees are typed and grammar-checked.
 
 ### 4.3 Five-section structure
 
