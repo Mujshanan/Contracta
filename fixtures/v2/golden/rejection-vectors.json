@@ -1,0 +1,111 @@
+{
+  "profile": "contracta.v2.rejection-vectors",
+  "version": 1,
+  "source_fixture": "minimal.contracta",
+  "vectors": [
+    {
+      "id": "duplicate_clause_number",
+      "operation": "replace",
+      "from": "2 clause: default",
+      "to": "1 clause: default",
+      "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "skipped_clause_number",
+      "operation": "replace",
+      "from": "2 clause: default",
+      "to": "3 clause: default",
+      "expected_code": "GRAMMAR_SEQUENCE"
+    },
+    {
+      "id": "missing_default",
+      "operation": "remove",
+      "from": "2 clause: default verdict: ABSTAIN when: default\n",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "negative_evidence_bound",
+      "operation": "replace",
+      "from": "lower: 0 upper: 1000000",
+      "to": "lower: -1 upper: 1000000",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "nonfinal_default",
+      "operation": "replace",
+      "from": "1 clause: pass_small verdict: PASS when: curr_norm <= 100\n2 clause: default verdict: ABSTAIN when: default",
+      "to": "1 clause: default verdict: ABSTAIN when: default\n2 clause: pass_small verdict: PASS when: curr_norm <= 100",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "undeclared_evidence_reference",
+      "operation": "replace",
+      "from": "curr_norm <= 100",
+      "to": "missing <= 100",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "unsupported_operator",
+      "operation": "replace",
+      "from": "curr_norm <= 100",
+      "to": "curr_norm != 100",
+      "expected_code": "GRAMMAR_RULE"
+    },
+    {
+      "id": "duplicate_evidence_field",
+      "operation": "replace",
+      "from": "-- end evidence --",
+      "to": "2 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact\n-- end evidence --",
+      "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "duplicate_requirement",
+      "operation": "replace",
+      "from": "-- end guarantees --",
+      "to": "2 requirement: deterministic_evaluator mandatory: true\n-- end guarantees --",
+      "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "wrong_section_order",
+      "operation": "replace",
+      "from": "[evidence]",
+      "to": "[rules]",
+      "expected_code": "GRAMMAR_SECTION"
+    },
+    {
+      "id": "invalid_identifier",
+      "operation": "replace",
+      "from": "id: demo_contract",
+      "to": "id: Demo_contract",
+      "expected_code": "LEXICAL_IDENTIFIER"
+    },
+    {
+      "id": "zero_loop_bound",
+      "operation": "replace",
+      "from": "max_steps: 1",
+      "to": "max_steps: 0",
+      "expected_code": "STATIC_VALIDATION"
+    },
+    {
+      "id": "invalid_guarantee_boolean",
+      "operation": "replace",
+      "from": "mandatory: true",
+      "to": "mandatory: yes",
+      "expected_code": "GRAMMAR"
+    },
+    {
+      "id": "unsupported_evidence_type",
+      "operation": "replace",
+      "from": "type: nat",
+      "to": "type: int",
+      "expected_code": "GRAMMAR"
+    },
+    {
+      "id": "negative_upper_bound",
+      "operation": "replace",
+      "from": "upper: 1000000",
+      "to": "upper: -1",
+      "expected_code": "STATIC_VALIDATION"
+    }
+  ]
+}

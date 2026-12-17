@@ -41,15 +41,15 @@
     },
     {
       "id": "AT-07",
-      "name": "hidden_space",
-      "mutation": "Insert tab, non-breaking space, or zero-width space.",
+      "name": "hidden_ascii_space",
+      "mutation": "Insert an ASCII tab or another forbidden ASCII control byte.",
       "expected": "LEXICAL_FORBIDDEN"
     },
     {
       "id": "AT-08",
-      "name": "bidi_control",
-      "mutation": "Insert a bidirectional control character.",
-      "expected": "LEXICAL_FORBIDDEN"
+      "name": "non_ascii_hidden_character",
+      "mutation": "Insert a non-ASCII whitespace, zero-width, or bidirectional control character.",
+      "expected": "LEXICAL_ASCII"
     },
     {
       "id": "AT-09",
@@ -144,7 +144,7 @@
     {
       "id": "AT-24",
       "name": "negative_or_reversed_bounds",
-      "mutation": "Use negative values or reversed/empty intervals where forbidden.",
+      "mutation": "Use a negative evidence bound or reversed/empty interval where forbidden.",
       "expected": "STATIC_VALIDATION"
     },
     {

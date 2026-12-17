@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import unittest
 from pathlib import Path
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
 from contracta_v2 import (
+    SIGNATURE_DOMAIN,
     ContractaV2Error, canonical_ast_bytes, core_digest, manifest_digest,
     parse_contract_body, verify_signed_contract,
 )
@@ -155,10 +160,221 @@ class ContractaV2ParserTests(unittest.TestCase):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, non_string, self.pin)
 
+
+    def test_attack_catalog_error_classification(self):
+        body = body_of(self.source)
+        cases = {
+            "duplicate_clause_number": (
+                body.replace(b"2 clause: default", b"1 clause: default"),
+                "GRAMMAR_DUPLICATE",
+            ),
+            "out_of_sequence_clause_number": (
+                body.replace(b"2 clause: default", b"3 clause: default"),
+                "GRAMMAR_SEQUENCE",
+            ),
+            "missing_default": (
+                b"\n".join(
+                    line for line in body.splitlines()
+                    if b"clause: default verdict: ABSTAIN when: default" not in line
+                ) + b"\n",
+                "STATIC_VALIDATION",
+            ),
+            "negative_evidence_bound": (
+                body.replace(b"lower: 0 upper: 1000000", b"lower: -1 upper: 1000000"),
+                "STATIC_VALIDATION",
+            ),
+        }
+        for name, (mutated, expected) in cases.items():
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated)
+                self.assertEqual(ctx.exception.code, expected)
+
+    def test_parser_attack_catalog_lexical_and_structure_vectors(self):
+        body = body_of(self.source)
+        vectors = [
+            ("AT-01 long_line", body.replace(
+                b"1 requirement: deterministic_evaluator mandatory: true",
+                b"1 note: " + b"x" * 390), "INPUT_LIMIT"),
+            ("AT-03 nested_clause", body.replace(
+                b"1 clause: pass_small verdict: PASS when: curr_norm <= 100",
+                b"1 clause: nested 1 clause: pass_small verdict: PASS when: curr_norm <= 100"),
+             "GRAMMAR_RULE"),
+            ("AT-06 homoglyph", body.replace(b"demo_contract", "demο_contract".encode()),
+             "LEXICAL_ASCII"),
+            ("AT-07 forbidden_tab", body.replace(b"1 id:", b"1" + bytes([9]) + b"id:"),
+             "LEXICAL_FORBIDDEN"),
+            ("AT-08 hidden_unicode", body.replace(b"1 id:", b"1 " + "\u200e".encode() + b"id:"),
+             "LEXICAL_ASCII"),
+            ("AT-09 mixed_line_endings", body.replace(b"\n", b"\r\n"),
+             "LINE_ENDING"),
+            ("AT-11 unicode_digits", body.replace(b"1 id:", "١ id:".encode()),
+             "LEXICAL_ASCII"),
+            ("AT-12 empty_section", body.replace(
+                b"1 max_steps: 1\n-- end loop --",
+                b"-- end loop --"), "GRAMMAR_SECTION"),
+            ("AT-13 sixth_section", body.replace(
+                b"END CONTRACTA 2\n", b"[extra]\n1 x: y\n-- end extra --\nEND CONTRACTA 2\n"),
+             "GRAMMAR_SECTION"),
+            ("AT-14 nul_control", body.replace(b"1 id:", b"1" + bytes([0]) + b"id:"),
+             "LEXICAL_FORBIDDEN"),
+            ("AT-16 oversized_document", b" " * 65537,
+             "INPUT_LIMIT"),
+        ]
+        for name, mutated, expected in vectors:
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated)
+                self.assertEqual(ctx.exception.code, expected)
+
+    def test_signed_trailer_attack_vectors(self):
+        duplicate_trailer = self.source + b"hash: sha256:" + b"0" * 64 + b"\n"
+        bad_digest = self.source.replace(
+            b"hash: sha256:5682", b"hash: md5:5682", 1)
+        bad_signature = self.source.replace(
+            b"sig: ed25519:", b"sig: ed25519:00", 1)
+        for name, mutated, expected in (
+            ("AT-04 content_after_end", duplicate_trailer, "TRAILER_SHAPE"),
+            ("AT-10 duplicate_trailer", duplicate_trailer, "TRAILER_SHAPE"),
+            ("AT-17 invalid_digest", bad_digest, "TRAILER_ENCODING"),
+            ("AT-18 invalid_signature_length", bad_signature, "TRAILER_ENCODING"),
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(mutated, self.manifest, self.pin)
+                self.assertEqual(ctx.exception.code, expected)
+
+    def test_api_boundary_rejects_non_bytes_source(self):
+        with self.assertRaises(ContractaV2Error) as ctx:
+            parse_contract_body("not bytes")  # type: ignore[arg-type]
+        self.assertEqual(ctx.exception.code, "INPUT_ENCODING")
+
+    def test_remaining_parser_and_integrity_attack_vectors(self):
+        body = body_of(self.source)
+        duplicate_evidence = body.replace(
+            b"1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact",
+            b"1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact"
+            b"\n2 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact",
+        )
+        multiple_defaults = body.replace(
+            b"2 clause: default verdict: ABSTAIN when: default",
+            b"2 clause: default verdict: ABSTAIN when: default\n"
+            b"3 clause: default verdict: ABSTAIN when: default",
+        )
+        unsupported_operator = body.replace(b"curr_norm <= 100", b"curr_norm != 100")
+        vectors = (
+            ("AT-21 unsupported_operator", unsupported_operator, "GRAMMAR_RULE"),
+            ("AT-22 missing_default", body.replace(
+                b"2 clause: default verdict: ABSTAIN when: default\n", b""),
+             "STATIC_VALIDATION"),
+            ("AT-23 multiple_defaults", multiple_defaults, "STATIC_VALIDATION"),
+            ("AT-25 duplicate_identifier", duplicate_evidence, "GRAMMAR_DUPLICATE"),
+        )
+        for name, mutated, expected in vectors:
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated)
+                self.assertEqual(ctx.exception.code, expected)
+
+        with self.subTest(name="AT-15 lone_surrogate_api_boundary"):
+            with self.assertRaises(ContractaV2Error) as ctx:
+                parse_contract_body("\ud800")  # type: ignore[arg-type]
+            self.assertEqual(ctx.exception.code, "INPUT_ENCODING")
+
+        with self.subTest(name="AT-19 untrusted_fingerprint"):
+            valid = verify_signed_contract(self.source, self.manifest, self.pin)
+            foreign_key = Ed25519PrivateKey.generate()
+            foreign_public = foreign_key.public_key().public_bytes(
+                Encoding.Raw, PublicFormat.Raw
+            )
+            foreign_fingerprint = hashlib.sha256(foreign_public).hexdigest()
+            message = (
+                SIGNATURE_DOMAIN
+                + valid.digest.removeprefix("sha256:").encode("ascii")
+                + b"\n"
+                + valid.signer_id.encode("ascii")
+            )
+            foreign_signature = foreign_key.sign(message).hex()
+            lines = self.source.decode("ascii").splitlines()
+            lines[-3] = "sig: ed25519:" + foreign_signature
+            lines[-2] = "pub: ed25519:" + foreign_public.hex()
+            lines[-1] = "key: sha256:" + foreign_fingerprint
+            forged = ("\n".join(lines) + "\n").encode("ascii")
+            with self.assertRaises(ContractaV2Error) as ctx:
+                verify_signed_contract(forged, self.manifest, self.pin)
+            self.assertEqual(ctx.exception.code, "FINGERPRINT_MISMATCH")
+
+        with self.subTest(name="AT-26 signed_ast_substitution"):
+            substituted = self.source.replace(b"curr_norm <= 100", b"curr_norm <= 99")
+            with self.assertRaises(ContractaV2Error) as ctx:
+                verify_signed_contract(substituted, self.manifest, self.pin)
+            self.assertEqual(ctx.exception.code, "DIGEST_MISMATCH")
+
+    def test_nested_verified_ast_mutation_does_not_escape_copy(self):
+        result = verify_signed_contract(self.source, self.manifest, self.pin)
+        candidate = result.ast
+        candidate["rules"][0]["condition"]["value"] = 999999
+        candidate["evidence"][0]["upper"] = 0
+        self.assertEqual(result.ast["rules"][0]["condition"]["value"], 100)
+        self.assertEqual(result.ast["evidence"][0]["upper"], 1000000)
+
     def test_incomplete_artifact_bundle_rejected(self):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, self.manifest, self.pin,
                                    artifacts={"proof_artifact_digest": self.artifacts["proof_artifact_digest"]})
+
+
+    def test_shared_rejection_vectors_match_protocol_categories(self):
+        vectors = json.loads(read("rejection-vectors.json"))
+        self.assertEqual(vectors["profile"], "contracta.v2.rejection-vectors")
+        body = body_of(self.source)
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                mutated = body.decode("ascii")
+                if vector["operation"] == "replace":
+                    self.assertIn(vector["from"], mutated)
+                    mutated = mutated.replace(vector["from"], vector["to"], 1)
+                elif vector["operation"] == "remove":
+                    self.assertIn(vector["from"], mutated)
+                    mutated = mutated.replace(vector["from"], "", 1)
+                else:
+                    self.fail("unsupported shared fixture operation")
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated.encode("ascii"))
+                self.assertEqual(ctx.exception.code, vector["expected_code"])
+
+
+    def test_shared_signed_rejection_vectors_match_protocol_categories(self):
+        vectors = json.loads(read("signed-rejection-vectors.json"))
+        self.assertEqual(vectors["profile"], "contracta.v2.signed-rejection-vectors")
+        source = self.source
+        manifest = self.manifest
+        pin = self.pin
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                target = vector["target"]
+                operation = vector["operation"]
+                if target == "source":
+                    value = source.decode("ascii")
+                elif target == "manifest":
+                    value = manifest.decode("ascii")
+                elif target == "trust_pin":
+                    value = pin
+                else:
+                    self.fail(f"unsupported target: {target}")
+                if operation == "replace":
+                    self.assertIn(vector["from"], value)
+                    value = value.replace(vector["from"], vector["to"], 1)
+                elif operation == "append":
+                    value += vector["to"]
+                else:
+                    self.fail(f"unsupported operation: {operation}")
+                candidate_source = value.encode("ascii") if target == "source" else source
+                candidate_manifest = value.encode("ascii") if target == "manifest" else manifest
+                candidate_pin = value if target == "trust_pin" else pin
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(candidate_source, candidate_manifest, candidate_pin)
+                self.assertEqual(ctx.exception.code, vector["expected_code"])
 
 
 if __name__ == "__main__":
