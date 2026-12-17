@@ -147,7 +147,7 @@ mod verified_bundle_binding_tests {
         payload.extend_from_slice(&serde_json::to_vec(&row).unwrap());
         row["closure_digest"] = Value::String(format!("sha256:{:x}", Sha256::digest(payload)));
         let mut bytes = serde_json::to_vec(&row).unwrap();
-        bytes.push(b'\\n');
+        bytes.push(b'\n');
         bytes
     }
 
