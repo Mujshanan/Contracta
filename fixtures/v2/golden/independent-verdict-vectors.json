@@ -1,0 +1,73 @@
+{
+  "profile": "contracta.v2.independent-verdict-recalculation.v1",
+  "now_unix": 1797508800,
+  "cases": [
+    {
+      "id": "threshold_true",
+      "value_decimal": "50",
+      "expected_verdict": "PASS",
+      "expected_clause": "pass_small"
+    },
+    {
+      "id": "threshold_false_falls_to_default",
+      "value_decimal": "150",
+      "expected_verdict": "ABSTAIN",
+      "expected_clause": "default"
+    },
+    {
+      "id": "missing_evidence_abstains_at_first_clause",
+      "value_decimal": null,
+      "expected_verdict": "ABSTAIN",
+      "expected_clause": "pass_small"
+    },
+    {
+      "id": "inclusive_lower_bound",
+      "value_decimal": "0",
+      "expected_verdict": "PASS",
+      "expected_clause": "pass_small"
+    },
+    {
+      "id": "inclusive_upper_bound",
+      "value_decimal": "1000000",
+      "expected_verdict": "ABSTAIN",
+      "expected_clause": "default"
+    }
+  ],
+  "negative_vectors": [
+    {
+      "id": "out_of_contract_range",
+      "operation": "out_of_range",
+      "expected_code": "EVAL_EVIDENCE_RANGE"
+    },
+    {
+      "id": "wrong_source_identity",
+      "operation": "wrong_source",
+      "expected_code": "EVAL_EVIDENCE_BINDING"
+    },
+    {
+      "id": "wrong_unit",
+      "operation": "wrong_unit",
+      "expected_code": "EVAL_EVIDENCE_BINDING"
+    },
+    {
+      "id": "nonzero_uncertainty",
+      "operation": "uncertainty",
+      "expected_code": "EVAL_EVIDENCE_UNCERTAINTY"
+    },
+    {
+      "id": "stale_measurement",
+      "operation": "stale",
+      "expected_code": "EVAL_EVIDENCE_FRESHNESS"
+    },
+    {
+      "id": "tampered_recorded_verdict",
+      "operation": "wrong_verdict",
+      "expected_code": "VERDICT_MISMATCH"
+    },
+    {
+      "id": "tampered_deciding_clause",
+      "operation": "wrong_clause",
+      "expected_code": "VERDICT_MISMATCH"
+    }
+  ]
+}
