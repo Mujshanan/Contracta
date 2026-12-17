@@ -1,6 +1,6 @@
 //! Rust verifier worker and Linux Unix-domain-socket service.
 //! Deploy under a dedicated OS identity; the supervisor fixes the trust config.
-use contracta_core::execution_sources::verify_execution_provenance_with_sources_typed_and_ledger;
+use contracta_core::execution_sources::verify_execution_provenance_with_sources_typed_and_issued_challenges;
 use contracta_core::execution_verdict::recalculate_execution_log;
 use contracta_core::nonce_ledger::NonceLedger;
 use contracta_core::v2::verify_signed_contract;
@@ -25,6 +25,17 @@ struct Request {
     source_attestations_hex: Vec<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChallengeRequest {
+    operation: String,
+    source_id: String,
+    #[serde(default = "default_challenge_ttl")]
+    ttl_seconds: i64,
+}
+
+fn default_challenge_ttl() -> i64 { 300 }
+
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct SourcePolicy {
@@ -33,6 +44,7 @@ struct SourcePolicy {
     quantities: BTreeMap<String, Vec<String>>,
     allowed_methods: Vec<String>,
     allowed_calibration_digests: Vec<String>,
+    #[serde(default)]
     expected_nonce: String,
     max_age_seconds: i64,
     future_skew_seconds: i64,
@@ -87,13 +99,29 @@ fn run(request: Request, config: &TrustConfig) -> Result<Value, (String, String)
 
     let contract = verify_signed_contract(&source, &manifest, &config.contract_signer_fingerprint, None)
         .map_err(|e| ("CONTRACT_VERIFICATION".into(), e.to_string()))?;
-    let policies = serde_json::to_value(&config.source_policies)
+    let mut policies = serde_json::to_value(&config.source_policies)
         .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
     let ledger = NonceLedger::open(&config.nonce_ledger_path)
         .map_err(|e| (e.code.into(), e.message))?;
     let now = now_unix().map_err(|e| ("TRUSTED_TIME".into(), e))?;
 
-    let evidence = verify_execution_provenance_with_sources_typed_and_ledger(
+    // The nonce is untrusted until signature verification completes. It is copied
+    // into the policy only so the verifier can compare it; the ledger independently
+    // requires a matching unexpired challenge issued by this worker.
+    let policy_array = policies.as_array_mut().ok_or_else(|| ("TRUST_CONFIG".into(), "source policies must be an array".into()))?;
+    for raw_attestation in &attestations {
+        let value: Value = serde_json::from_slice(raw_attestation)
+            .map_err(|e| ("SOURCE_SCHEMA".into(), e.to_string()))?;
+        let source_id = value.get("source_id").and_then(Value::as_str)
+            .ok_or_else(|| ("SOURCE_SCHEMA".into(), "attestation source_id is missing".into()))?;
+        let nonce = value.get("nonce").and_then(Value::as_str)
+            .ok_or_else(|| ("SOURCE_SCHEMA".into(), "attestation nonce is missing".into()))?;
+        let policy = policy_array.iter_mut().find(|p| p["source_id"].as_str() == Some(source_id))
+            .ok_or_else(|| ("SOURCE_POLICY".into(), "source is not present in trusted policy".into()))?;
+        policy["expected_nonce"] = Value::String(nonce.to_string());
+    }
+
+    let evidence = verify_execution_provenance_with_sources_typed_and_issued_challenges(
         &log, &authorization, &checkpoint, &attestations,
         &config.authorizer_fingerprint, &config.checkpoint_fingerprint,
         &config.allowed_evaluator_versions.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -122,7 +150,34 @@ fn response(input: &[u8], config: &TrustConfig) -> Value {
     if input.len() > MAX_REQUEST_BYTES {
         return json!({"ok": false, "code": "REQUEST_LIMIT", "message": "request exceeds 8 MiB"});
     }
-    match serde_json::from_slice::<Request>(input) {
+    let value: Value = match serde_json::from_slice(input) {
+        Ok(value) => value,
+        Err(e) => return json!({"ok": false, "code": "REQUEST_SCHEMA", "message": e.to_string()}),
+    };
+    if value.get("operation").and_then(Value::as_str) == Some("issue_challenge") {
+        let challenge: ChallengeRequest = match serde_json::from_value(value) {
+            Ok(request) => request,
+            Err(e) => return json!({"ok": false, "code": "REQUEST_SCHEMA", "message": e.to_string()}),
+        };
+        if challenge.operation != "issue_challenge" ||
+            !config.source_policies.iter().any(|p| p.source_id == challenge.source_id) {
+            return json!({"ok": false, "code": "SOURCE_POLICY", "message": "challenge source is not configured"});
+        }
+        let now = match now_unix() {
+            Ok(now) => now,
+            Err(e) => return json!({"ok": false, "code": "TRUSTED_TIME", "message": e}),
+        };
+        let ledger = match NonceLedger::open(&config.nonce_ledger_path) {
+            Ok(ledger) => ledger,
+            Err(e) => return json!({"ok": false, "code": e.code, "message": e.message}),
+        };
+        return match ledger.issue_challenge(&challenge.source_id, now, challenge.ttl_seconds) {
+            Ok(nonce) => json!({"ok": true, "operation": "challenge_issued", "source_id": challenge.source_id,
+                "nonce": nonce, "issued_at_unix": now, "expires_at_unix": now + challenge.ttl_seconds}),
+            Err(e) => json!({"ok": false, "code": e.code, "message": e.message}),
+        };
+    }
+    match serde_json::from_value::<Request>(value) {
         Ok(request) => match run(request, config) {
             Ok(value) => value,
             Err((code, message)) => json!({"ok": false, "code": code, "message": message}),
