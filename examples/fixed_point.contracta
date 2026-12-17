@@ -1,0 +1,41 @@
+contract "scalar_affine_contraction"
+
+space Real:
+    type = real
+    metric = absolute
+
+domain Interval:
+    interval = [0.0, 1.0]
+
+operator T:
+    kind = native
+    expression = "0.5 * x + 0.25"
+    input = Real
+    output = Real
+
+claim T_preserves_Interval:
+    operator = T
+    domain = Interval
+    property = invariant
+
+claim T_is_contractive:
+    operator = T
+    domain = Interval
+    factor = 0.5
+    property = contraction
+
+theorem UniqueFixedPoint:
+    requires = [T_preserves_Interval, T_is_contractive]
+    conclusion = unique_fixed_point
+
+verify T_preserves_Interval:
+    method = analytic
+    assurance = certified
+
+verify T_is_contractive:
+    method = analytic
+    assurance = certified
+
+verdict:
+    require = [T_preserves_Interval, T_is_contractive]
+    on_insufficient_evidence = abstain
