@@ -30,11 +30,14 @@ The proposed authorization and trust boundaries are documented in [the Contracta
 The v2 work is isolated from Core v1 and SC-01 v1:
 
 - [Contracta v2 protocol draft](docs/contracta-v2-protocol-draft.md)
+- [Candidate ASCII text grammar v1](docs/contracta-v2-grammar-v1.md)
+- [Candidate semantic AST v1](docs/contracta-v2-ast-v1.md)
 - [Foundational experiment plan A-D](docs/contracta-v2-experiment-plan.md)
 - [Permanent parser attack catalog](fixtures/v2/parser-attack-catalog.json)
+- [v2 signed golden source, manifest, AST, and digest vectors](fixtures/v2/golden/)
 - [v2 verdict and assurance-grade schema](schemas/verdict-v2.schema.json)
 
-The v2 protocol draft is not yet normative. The grammar, semantic AST, executable evaluator, Lean correspondence, and sealed provenance implementation remain to be built and tested.
+A1-A3 now have candidate grammar/AST documents and a signed, self-contained synthetic golden vector. The grammar remains a proposed freeze pending independent review and executable parser tests. No v2 parser, evaluator, Python/Rust parity, Lean correspondence, or sealed provenance implementation exists yet.
 
 ## Rust Core status
 
