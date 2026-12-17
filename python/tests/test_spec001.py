@@ -362,3 +362,37 @@ def test_signature_verifier_rejects_forged_key_fingerprint_even_with_valid_signa
         digest_sha256=hashlib.sha256(canonical).hexdigest(),
     )
     assert not verify_trailer_signature(forged)
+
+
+
+def test_signature_verifier_rejects_duplicate_trailer_paths():
+    result = parse_contract(signed_document())
+    duplicate = replace(result, nodes=result.nodes + (result.nodes[-1],))
+    assert not verify_trailer_signature(duplicate)
+
+
+def test_trust_policy_abstains_on_unhashable_or_non_string_scopes():
+    source = signed_document()
+    parsed = parse_contract(source)
+    pub_node = next(node for node in parsed.nodes if node.path == (0, 3))
+    pub_hex = pub_node.text.split("ed25519:", 1)[1]
+    fingerprint = hashlib.sha256(bytes.fromhex(pub_hex)).hexdigest()
+    unhashable = TrustPolicy(
+        "SPEC-001-TRUST/1", "unhashable",
+        (TrustedKey(fingerprint, pub_hex, (["contract.verify"],)),),
+    )
+    non_string = TrustPolicy(
+        "SPEC-001-TRUST/1", "non-string",
+        (TrustedKey(fingerprint, pub_hex, (7,)),),
+    )
+    assert evaluate_signer_trust(parsed, unhashable, "contract.verify") is TrustVerdict.ABSTAIN
+    assert evaluate_signer_trust(parsed, non_string, "contract.verify") is TrustVerdict.ABSTAIN
+
+
+def test_trust_policy_does_not_trust_forged_parse_result():
+    source = signed_document()
+    parsed = parse_contract(source)
+    policy = _policy_for_signed_document(source)
+    forged = replace(parsed, canonical_bytes=b"forged")
+    assert evaluate_signer_trust(forged, policy, "contract.verify") is TrustVerdict.REJECTED
+    assert evaluate_signer_trust(None, policy, "contract.verify") is TrustVerdict.ABSTAIN
