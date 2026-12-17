@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "description": "Initial semantic conformance vectors. Digest values are placeholders until the canonical byte profile is implemented and independently checked.",
+  "verdict_order_low_to_high": [
+    "PASS",
+    "FAIL",
+    "ABSTAIN",
+    "OUT_OF_ENVELOPE",
+    "INVALID_EVIDENCE"
+  ],
+  "vectors": [
+    {
+      "id": "true-predicate-pass",
+      "contract": {
+        "id": "fixture-pass",
+        "version": 1,
+        "rules": [{ "name": "always", "pred": { "kind": "true_pred" } }]
+      },
+      "predicate_result": "TRUE",
+      "expected_verdict": "PASS"
+    },
+    {
+      "id": "false-predicate-fail",
+      "contract": {
+        "id": "fixture-fail",
+        "version": 1,
+        "rules": [{ "name": "must-hold", "pred": { "kind": "within_envelope", "actual": 11, "low": 0, "high": 10 } }]
+      },
+      "predicate_result": "FALSE",
+      "expected_verdict": "FAIL"
+    },
+    {
+      "id": "unknown-abstains",
+      "contract": {
+        "id": "fixture-abstain",
+        "version": 1,
+        "rules": [{ "name": "uncertain", "pred": { "kind": "true_pred" } }]
+      },
+      "injected_predicate_result": "UNKNOWN",
+      "expected_verdict": "ABSTAIN"
+    },
+    {
+      "id": "evidence-outside-envelope-short-circuit",
+      "evidence": {
+        "well_formed": true,
+        "in_envelope": false,
+        "upstream_hashes": [],
+        "payload_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "rules_must_be_evaluated": false,
+      "expected_verdict": "OUT_OF_ENVELOPE"
+    },
+    {
+      "id": "invalid-evidence-short-circuit",
+      "evidence": {
+        "well_formed": false,
+        "in_envelope": true,
+        "upstream_hashes": [],
+        "payload_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "rules_must_be_evaluated": false,
+      "expected_verdict": "INVALID_EVIDENCE"
+    },
+    {
+      "id": "zero-denominator-invalid",
+      "contract_fragment": {
+        "kind": "contraction_bound",
+        "prev_norm": 10,
+        "curr_norm": 5,
+        "ratio_num": 1,
+        "ratio_den": 0
+      },
+      "expected_static_validity": "INVALID"
+    },
+    {
+      "id": "ratio-one-invalid-for-strict-contraction",
+      "contract_fragment": {
+        "kind": "contraction_bound",
+        "prev_norm": 10,
+        "curr_norm": 10,
+        "ratio_num": 1,
+        "ratio_den": 1
+      },
+      "expected_static_validity": "INVALID"
+    },
+    {
+      "id": "reversed-envelope-invalid",
+      "contract_fragment": {
+        "kind": "within_envelope",
+        "actual": 5,
+        "low": 9,
+        "high": 2
+      },
+      "expected_static_validity": "INVALID"
+    },
+    {
+      "id": "large-integer-exact-product",
+      "contract_fragment": {
+        "kind": "contraction_bound",
+        "prev_norm": 340282366920938463463374607431768211455,
+        "curr_norm": 170141183460469231731687303715884105727,
+        "ratio_num": 1,
+        "ratio_den": 2
+      },
+      "expected_predicate_result": "TRUE",
+      "note": "Requires exact integer semantics; bounded overflow must not alter result."
+    },
+    {
+      "id": "cache-dependency-changed",
+      "prior_verdict": "PASS",
+      "prior_closure_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "current_closure_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expected_reuse_disposition": "WITHDRAWN"
+    },
+    {
+      "id": "rule-order-does-not-change-join",
+      "rule_verdicts_a": ["PASS", "FAIL", "ABSTAIN"],
+      "rule_verdicts_b": ["ABSTAIN", "PASS", "FAIL"],
+      "expected_verdict": "ABSTAIN"
+    }
+  ]
+}
