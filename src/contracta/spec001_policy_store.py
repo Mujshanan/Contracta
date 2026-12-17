@@ -50,6 +50,7 @@ class SQLitePolicyStateStore:
         root_epoch INTEGER NOT NULL CHECK(root_epoch >= 1),
         previous_root_fingerprint_sha256 TEXT NOT NULL,
         next_root_fingerprint_sha256 TEXT NOT NULL,
+        next_root_public_key_hex TEXT NOT NULL,
         policy_sequence INTEGER NOT NULL CHECK(policy_sequence >= 1),
         mode TEXT NOT NULL CHECK(mode IN ('ROTATE', 'RECOVER')),
         transition_digest_sha256 TEXT NOT NULL,
@@ -120,6 +121,7 @@ class SQLitePolicyStateStore:
             ("root_epoch", "INTEGER", 2),
             ("previous_root_fingerprint_sha256", "TEXT", 0),
             ("next_root_fingerprint_sha256", "TEXT", 0),
+            ("next_root_public_key_hex", "TEXT", 0),
             ("policy_sequence", "INTEGER", 0),
             ("mode", "TEXT", 0),
             ("transition_digest_sha256", "TEXT", 0),
@@ -279,6 +281,7 @@ class SQLitePolicyStateStore:
         expected_root_fingerprint: str,
         expected_root_epoch: int,
         next_root_fingerprint: str,
+        next_root_public_key_hex: str,
         next_root_epoch: int,
         transition_digest: str,
         mode: str,
@@ -291,6 +294,9 @@ class SQLitePolicyStateStore:
             or type(next_root_epoch) is not int or next_root_epoch != expected_root_epoch + 1
             or not self._valid_digest(expected_root_fingerprint)
             or not self._valid_digest(next_root_fingerprint)
+            or type(next_root_public_key_hex) is not str
+            or not re.fullmatch(r"[0-9a-fA-F]{64}", next_root_public_key_hex)
+            or __import__("hashlib").sha256(bytes.fromhex(next_root_public_key_hex)).hexdigest() != next_root_fingerprint
             or expected_root_fingerprint == next_root_fingerprint
             or not self._valid_digest(transition_digest)
             or mode not in ("ROTATE", "RECOVER")
@@ -321,12 +327,12 @@ class SQLitePolicyStateStore:
                 connection.execute(
                     """INSERT INTO policy_root_history
                        (policy_id, root_epoch, previous_root_fingerprint_sha256,
-                        next_root_fingerprint_sha256, policy_sequence, mode,
-                        transition_digest_sha256)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        next_root_fingerprint_sha256, next_root_public_key_hex,
+                        policy_sequence, mode, transition_digest_sha256)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     (policy_id, next_root_epoch, expected_root_fingerprint,
-                     next_root_fingerprint, expected_sequence, mode,
-                     transition_digest),
+                     next_root_fingerprint, next_root_public_key_hex.lower(),
+                     expected_sequence, mode, transition_digest),
                 )
                 changed_policy = connection.execute(
                     """UPDATE policy_state SET root_fingerprint_sha256 = ?
@@ -359,8 +365,8 @@ class SQLitePolicyStateStore:
                 self._check_schema(connection)
                 rows = connection.execute(
                     """SELECT root_epoch, previous_root_fingerprint_sha256,
-                              next_root_fingerprint_sha256, policy_sequence,
-                              mode, transition_digest_sha256
+                              next_root_fingerprint_sha256, next_root_public_key_hex,
+                              policy_sequence, mode, transition_digest_sha256
                        FROM policy_root_history WHERE policy_id = ?
                        ORDER BY root_epoch""",
                     (policy_id,),
