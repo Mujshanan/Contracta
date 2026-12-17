@@ -74,7 +74,7 @@ All numeric fields are nonnegative mathematical integers. `within_envelope` is t
 For a strict contraction, `contraction_bound` is true exactly when:
 `curr_norm * ratio_den <= prev_norm * ratio_num`.
 
-The static checker MUST require `ratio_den > 0` and `0 <= ratio_num < ratio_den`. The latter enforces a strict contraction factor. Products are evaluated using mathematical unbounded-integer semantics. Implementations with bounded machine integers MUST use checked multiplication or an equivalent overflow-safe comparison. Overflow MUST NOT wrap, saturate silently, or yield PASS. If an implementation cannot decide safely, it returns ABSTAIN.
+The static checker MUST require `ratio_den > 0` and `0 <= ratio_num < ratio_den`. The latter enforces a strict contraction factor. Products are evaluated using mathematical unbounded-integer semantics. Implementations with bounded machine integers MUST use checked multiplication or an equivalent overflow-safe comparison. Overflow MUST NOT wrap, saturate silently, or yield PASS. If an implementation cannot decide safely, it returns an evaluation ERROR (INVALID_EVIDENCE); it MUST NOT manufacture FALSE merely to hide an arithmetic fault.
 
 The v1 reference numeric domain is arbitrary-precision nonnegative integers. Rust may use checked `u128` as an optimization only when it can prove the operation is safe; otherwise it must use a big-integer implementation or abstain. Lean uses `Nat`. Python uses `int`.
 
@@ -120,7 +120,7 @@ Rule mapping:
 - UNKNOWN -> ABSTAIN.
 - ERROR -> INVALID_EVIDENCE.
 
-A contract with zero rules is invalid in v1; this avoids vacuous PASS.
+A contract with zero rules is invalid in v1; this avoids vacuous PASS. The evaluator MUST defensively ensure that no failed predicate can map to PASS, even though the parser rejects PASS as an `on_fail` action.
 
 `triggered_rules` is diagnostic output. It MUST be sorted lexicographically by rule name in canonical output, independent of source order. The original rule array remains ordered in the Contract.
 
@@ -194,6 +194,6 @@ The Lean development SHOULD prove:
 8. Reuse inheritance implies equality of all required identity digests and prior PASS.
 9. Changed dependency closure prevents INHERITED.
 
-## 11. Version policy
+## 11. Error handling\n\nInput parsing and static validation failures are typed errors, not verdicts. They MUST be returned before evaluation with field/rule path context; they MUST NOT be converted to PASS or another evaluation verdict. Evaluation outcomes remain explicit verdict data. The normative cross-language requirements are in [docs/error-handling.md](docs/error-handling.md).\n\n## 12. Version policy
 
 This document defines Contracta Core Wire v1. Changes that alter accepted wire shapes, predicate meaning, verdict ordering, canonicalization, or reuse semantics require a new major wire version. Clarifications that do not change behavior may be added as errata.
