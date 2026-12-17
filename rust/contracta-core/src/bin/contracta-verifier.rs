@@ -456,7 +456,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn unix_socket_round_trip_authenticates_peer_and_issues_challenge() {
-        use std::os::unix::net::{UnixListener, UnixStream, Shutdown};
+        use std::net::Shutdown;
+        use std::os::unix::net::{UnixListener, UnixStream};
         let socket = std::env::temp_dir().join(format!("contracta-ipc-roundtrip-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket).unwrap();
