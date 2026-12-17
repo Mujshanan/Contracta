@@ -20,13 +20,13 @@ SQLite schema version 1 stores:
 
 A database uniqueness constraint on `(source_id, nonce_hash)` is the cross-process replay barrier. `BEGIN IMMEDIATE` plus a single transaction makes batch consumption atomic: all nonce rows commit, or none do. WAL mode, a 10-second busy timeout, and `synchronous=FULL` are configured. A duplicate or concurrent loser returns `SOURCE_REPLAY`; database errors fail closed as `NONCE_LEDGER_UNAVAILABLE`.
 
-The same source nonce is considered consumed across runs. A crash after ledger commit but before the caller receives a response consumes the challenge without returning a capability. The same applies if downstream verdict recalculation fails after source verification. This is an intentional fail-closed availability tradeoff; the caller must obtain a fresh challenge. Retries are not treated as idempotent. The current worker obtains `expected_nonce` from its static trust config, so rotating to a fresh challenge currently requires an authenticated config update and worker restart; an online challenge-issuance/rotation service is not implemented.
+The same source nonce is considered consumed across runs. A crash after ledger commit but before the caller receives a response consumes the challenge without returning a capability. The same applies if downstream verdict recalculation fails after source verification. This is an intentional fail-closed availability tradeoff; the caller must obtain a fresh challenge. Retries are not treated as idempotent. The Linux authenticated socket service now issues 256-bit random one-time challenges. Only the challenge hash is stored. Challenges are source-bound, expire after a caller-selected TTL between 1 and 3600 seconds (default 300), and are consumed atomically with evidence verification. At most 32 unexpired outstanding challenges are allowed per source; expired unused challenges are pruned when a new challenge is issued. A challenge cannot be consumed before its issue time, after expiry, for another source, or more than once. A clock rollback that places verification before issue time fails closed. A lost response after consumption still requires a new challenge.
 
 The ledger requires a local filesystem with reliable SQLite locking. Do not put it on NFS or a synchronization folder. Back it up consistently, restrict its parent directory and database/WAL/SHM files to the verifier service identity, and include the database in recovery procedures. The implementation does not itself enforce OS ownership, ACLs, disk encryption, backup integrity, or protection against an administrator replacing the database.
 
 ## Worker request
 
-The worker accepts one bounded JSON request on stdin. It contains only lowercase hexadecimal payloads:
+The verification operation accepts one bounded JSON request on stdin or the authenticated socket. It contains only lowercase hexadecimal payloads:
 
 - `contract_source_hex`
 - `manifest_hex`
@@ -64,7 +64,7 @@ The worker binary alone is **not** a security boundary if an untrusted caller ca
 7. Use a trusted OS clock. Clock rollback and host compromise remain deployment risks; a hardware-backed trusted timestamp service is not implemented.
 8. Treat a committed nonce as consumed even if the response is lost; obtain a new challenge rather than replaying it.
 
-The binary supports both one-request stdin/stdout mode and a Linux Unix-domain-socket service mode. The socket mode uses kernel peer credentials (`SO_PEERCRED`) and allows only UIDs listed in the trusted configuration. Start it with `contracta-verifier --serve --trust-config /etc/contracta/trust.json --socket /run/contracta/verifier.sock`. Clients send one bounded JSON request, then close their write side to delimit the request; the server returns one JSON response. The socket is created with mode `0660`. The server checks peer credentials before starting a worker thread and caps concurrent authorized requests at 16; each connection has 30-second read/write timeouts and an 8 MiB request cap. The parent directory, group ownership, service identity, and UID allowlist must be configured by the operator. The socket server is a security boundary only when its config, ledger, executable, and parent directory are protected and clients cannot launch another worker with different config. CPU/memory limits and service-manager sandboxing remain deployment responsibilities.
+The binary supports both one-request stdin/stdout mode and a Linux Unix-domain-socket service mode. The socket mode uses kernel peer credentials (`SO_PEERCRED`) and allows only UIDs listed in the trusted configuration. Start it with `contracta-verifier --serve --trust-config /etc/contracta/trust.json --socket /run/contracta/verifier.sock`. Clients send one bounded JSON request, then close their write side to delimit the request; the server returns one JSON response. The socket is created with mode `0660`. The server checks peer credentials before starting a worker thread and caps concurrent authorized requests at 16; each connection has 30-second read/write timeouts and an 8 MiB request cap. Challenge issuance uses the same authenticated UID allowlist, and the ledger limits outstanding challenges to 32 per source. The parent directory, group ownership, service identity, and UID allowlist must be configured by the operator. The socket server is a security boundary only when its config, ledger, executable, and parent directory are protected and clients cannot launch another worker with different config. CPU/memory limits and service-manager sandboxing remain deployment responsibilities.
 
 ## Verification coverage
 
@@ -74,7 +74,7 @@ Rust tests cover persistence across reopening the database, source-scoped nonce 
 
 - SQLite provides local transactional replay prevention, not distributed consensus across independent hosts.
 - The ledger does not establish source measurement truth or calibration correctness.
-- Nonce challenge issuance and trusted source-policy rotation remain external responsibilities.
+- Challenge issuance is implemented in the Linux service, but the identity/authorization of the physical source that receives each challenge remains an external operational responsibility. Trust-policy rotation remains external.
 - The Python verifier remains a conformance/reference implementation and is not authorized to issue a security capability against hostile same-process code.
 - Independent security review and deployment penetration testing remain mandatory.
 
