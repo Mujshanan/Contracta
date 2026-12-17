@@ -31,7 +31,7 @@ CONTRACTA 2
 -- end loop --
 [guarantees]
 1 requirement: <identifier> mandatory: true|false
-2 note: <printable-ascii-text>
+(no note clauses in signed grammar v1)
 -- end guarantees --
 END CONTRACTA 2
 hash: sha256:<64-lowercase-hex>
@@ -112,17 +112,13 @@ The maximum is a positive integer. A single-step evaluation is represented by `m
 
 ### 3.5 guarantees
 
-One or more requirement declarations, optionally followed by note declarations:
+One or more requirement declarations only:
 
 Requirement:
 
 `N requirement: ID mandatory: true|false`
 
-Note:
-
-`N note: PRINTABLE_ASCII_TEXT`
-
-All requirement identifiers are unique. Notes are non-executable review annotations and are excluded from semantic AST and all verdict computation. Requirement identifiers and mandatory flags are semantic and included in the AST. A requirement is not satisfied merely because it is declared; satisfaction must be supported by separately verified run evidence and grade policy.
+All requirement identifiers are unique. Free-form notes are prohibited in signed grammar v1; put review annotations in a separately hashed artifact referenced by the examination manifest. Requirement identifiers and mandatory flags are semantic and included in the AST. A requirement is not satisfied merely because it is declared; satisfaction must be supported by separately verified run evidence and grade policy.
 
 ## 4. Canonical semantic object
 
