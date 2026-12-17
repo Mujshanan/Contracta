@@ -1,0 +1,9 @@
+{
+  "contract_core_digest": "sha256:23291861b0d280da58448fa026cdda7fcdb30f90f2b85afbba95645b012a3d2f",
+  "proof_artifact_digest": "sha256:b7e462cfc58c1f5bbcbf313f1d9d256e80195747c51fbedc750df2699a83a93a",
+  "reference_data_digest": "sha256:0f3f8247a0c57b39255da158793ce848f71918239c39ecb77f27fa8a0a5fab72",
+  "exam_spec_digest": "sha256:9fb8c65e2130b5b9fa9b4b551a32213c87ad6f43fa73d0e6279ab925fd213413",
+  "mandatory_profile_digest": "sha256:45c9d454be7d42c881dda1f587a1779ceba7e2572084f57450556c721f4b704a",
+  "generator": "fixture_generator",
+  "generator_version": "1"
+}
