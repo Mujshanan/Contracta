@@ -59,7 +59,7 @@ fn verify_one(raw:&[u8],policy:&Value,run_id:&str,contract:&str,now:i64,consumed
  let age=now-measured;let max=policy["max_age_seconds"].as_i64().unwrap_or(-1);let future=policy["future_skew_seconds"].as_i64().unwrap_or(0);
  if age < -future || age > max{return reject("SOURCE_FRESHNESS","measurement is outside configured freshness window");}
  let digest=format!("sha256:{:x}",Sha256::digest([DOMAIN,&canonical(&Value::Object(payload))?].concat()));
- Ok(serde_json::json!({"attestation_digest":digest,"source_id":get(&o,"source_id")?,"evidence_id":get(&o,"evidence_id")?,"quantity":get(&o,"quantity")?,"unit":get(&o,"unit")?,"value_decimal":get(&o,"value_decimal")?,"uncertainty_decimal":get(&o,"uncertainty_decimal")?,"measured_at_unix":measured,"calibration_digest":get(&o,"calibration_digest")?,"nonce":nonce}))
+ Ok(serde_json::json!({"attestation_digest":digest,"source_id":get(&o,"source_id")?,"run_id":get(&o,"run_id")?,"contract_digest":get(&o,"contract_digest")?,"evidence_id":get(&o,"evidence_id")?,"quantity":get(&o,"quantity")?,"unit":get(&o,"unit")?,"value_decimal":get(&o,"value_decimal")?,"uncertainty_decimal":get(&o,"uncertainty_decimal")?,"measured_at_unix":measured,"calibration_digest":get(&o,"calibration_digest")?,"nonce":nonce}))
 }
 
 /// Verify source claims, run authorization, execution records, and checkpoint.
