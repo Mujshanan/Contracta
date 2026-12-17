@@ -324,5 +324,25 @@ class ContractaV2ParserTests(unittest.TestCase):
                                    artifacts={"proof_artifact_digest": self.artifacts["proof_artifact_digest"]})
 
 
+    def test_shared_rejection_vectors_match_protocol_categories(self):
+        vectors = json.loads(read("rejection-vectors.json"))
+        self.assertEqual(vectors["profile"], "contracta.v2.rejection-vectors")
+        body = body_of(self.source)
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                mutated = body.decode("ascii")
+                if vector["operation"] == "replace":
+                    self.assertIn(vector["from"], mutated)
+                    mutated = mutated.replace(vector["from"], vector["to"], 1)
+                elif vector["operation"] == "remove":
+                    self.assertIn(vector["from"], mutated)
+                    mutated = mutated.replace(vector["from"], "", 1)
+                else:
+                    self.fail("unsupported shared fixture operation")
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated.encode("ascii"))
+                self.assertEqual(ctx.exception.code, vector["expected_code"])
+
+
 if __name__ == "__main__":
     unittest.main()
