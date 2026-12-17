@@ -8,6 +8,6 @@ description = "Contracta Core v1 parser and static validator"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
-thiserror = "2"
+thiserror = "2"\nnum-bigint = "0.4"
 
 [dev-dependencies]
