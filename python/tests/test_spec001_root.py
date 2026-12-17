@@ -90,9 +90,10 @@ def test_normal_rotation_changes_root_but_preserves_policy_sequence(tmp_path):
         fingerprint(ROOT_B), 7, original_policy_digest
     )
     assert store.read_root_state("production") == (1, result.digest_sha256)
+    assert store.read_current_root_public_key("production") == public_hex(ROOT_B)
     assert store.read_root_history("production") == ((
-        1, fingerprint(ROOT_A), fingerprint(ROOT_B), 7, "ROTATE",
-        result.digest_sha256,
+        1, fingerprint(ROOT_A), fingerprint(ROOT_B), public_hex(ROOT_B),
+        7, "ROTATE", result.digest_sha256,
     ),)
 
 
@@ -212,3 +213,16 @@ def test_legacy_policy_database_is_migrated_without_sequence_reset(tmp_path):
     assert store.read_state("production") == (fingerprint(ROOT_A), 7, digest)
     assert store.read_root_state("production") == (0, None)
     assert store.read_root_history("production") == ()
+
+
+
+def test_successor_root_can_be_recovered_from_history_after_restart(tmp_path):
+    store, policy_digest = initialized_store(tmp_path)
+    result = apply(store, transition_envelope())
+    assert result.verdict is RootTransitionVerdict.VERIFIED
+
+    restarted = SQLitePolicyStateStore(store.path)
+    recovered_public_key = restarted.read_current_root_public_key("production")
+    assert recovered_public_key == public_hex(ROOT_B)
+    assert hashlib.sha256(bytes.fromhex(recovered_public_key)).hexdigest() == restarted.read_state("production")[0]
+    assert restarted.read_state("production")[1:] == (7, policy_digest)
