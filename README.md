@@ -37,7 +37,7 @@ The v2 work is isolated from Core v1 and SC-01 v1:
 - [v2 signed golden source, manifest, AST, and digest vectors](fixtures/v2/golden/)
 - [v2 verdict and assurance-grade schema](schemas/verdict-v2.schema.json)
 
-A1-A3 now have candidate grammar/AST documents and a signed, self-contained synthetic golden vector. The grammar remains a proposed freeze pending independent review and executable parser tests. No v2 parser, evaluator, Python/Rust parity, Lean correspondence, or sealed provenance implementation exists yet.
+A1-A3 have candidate grammar/AST documents and a signed synthetic golden vector. A first Python v2 parser now implements strict ASCII parsing, typed AST construction, canonical serialization, manifest/core-digest binding, optional manifest-artifact verification, external trust-pin checking, and Ed25519 signature verification. It is exercised by Python golden/adversarial tests. This is not yet a normative grammar freeze: independent review, full parser-attack coverage, Rust parity, evaluator implementation, Lean correspondence, and sealed execution provenance remain outstanding. Python verification does not establish measurement truth or execute the contract.
 
 ## Rust Core status
 
