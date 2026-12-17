@@ -100,7 +100,7 @@ def test_root_signed_policy_is_authenticated():
 
 def test_policy_signature_tampering_is_rejected():
     raw = json.loads(envelope())
-    raw["policy"]["policy_id"] = "attacker-policy"
+    raw["policy"]["keys"][0]["scopes"].append("contract.admin")
     tampered = json.dumps(raw).encode()
     assert verify(tampered).verdict == PolicyVerdict.REJECTED
 
@@ -191,6 +191,7 @@ def test_missing_or_failed_persistence_abstains():
             envelope(),
             pinned_root_public_key_hex=ROOT_PUBLIC,
             highest_accepted_sequence=None,
+            expected_policy_id="production",
             required_scope="contract.verify",
             persist_sequence=callback,
         )
