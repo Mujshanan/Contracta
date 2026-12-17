@@ -156,5 +156,41 @@ class SignedContractTests(unittest.TestCase):
         result = verify_signed_contract(signed, fingerprint)
         self.assertEqual(result.digest, "sha256:a062344667947c414801ac69b833b482661de9c7aa2615a8e1a6bebbaf5d6aa4")
 
+
+    def test_all_25_adversarial_contract_mutations_rejected(self):
+        mutations = [
+            ("residual > 500", "residuaI > 500"),
+            ("¶3.1", "¶3.1\\u200b"),
+            ("signer: mujshanan", "signer: mujshanan "),
+            ("\\n¶2.0", "\\r\\n¶2.0"),
+            ("curr_norm", "curr_normm"),
+            ("¶2.3", "¶2.9"),
+            ("¶3.#", "¶3.4"),
+            ("¶4.0 loop:", "¶4.0 policy:"),
+            ("¶5.#", "¶5.2"),
+            ("else -> FAIL", "else -> PASS"),
+            ("residual > 500", "residual > 5000"),
+            ("noise > 100", "noise > 10"),
+            ("scale: [1, 100]", "scale: (1, 1]"),
+            ("scale: [1, 100]", "scale: [100, 1]"),
+            ("max_steps: 100", "max_steps: 100000"),
+            ("max_steps: 100", "max_steps: 0"),
+            ("1/2", "1/0"),
+            ("[0, 1000000]", "[0, 10000000000]"),
+            ("continue_on: ABSTAIN", "continue_on: PASS"),
+            ("contract, closure, payload", "payload, closure, contract"),
+            ("equality=passes", "equality=fails"),
+            ("evaluation=first-match", "evaluation=last-match"),
+            ("bounds=as-written", "bounds=inclusive"),
+            ("signer: mujshanan", "signer: attacker"),
+            ("version: 1", "version: 2"),
+        ]
+        for old, new in mutations:
+            with self.subTest(old=old, new=new):
+                self.assertIn(old, self.signed)
+                mutated = self.signed.replace(old, new, 1)
+                with self.assertRaises(ContractaSC01Error):
+                    verify_signed_contract(mutated, self.fingerprint)
+
 if __name__ == "__main__":
     unittest.main()
