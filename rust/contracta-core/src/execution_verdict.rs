@@ -57,15 +57,21 @@ fn first_match(ast: &Value, values: &std::collections::BTreeMap<String, u64>) ->
 }
 
 /// Recompute each execution-log decision from a VerifiedContract and source claims returned by the provenance verifier.
-pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, claims: &[Value], now_unix: i64) -> Result<Vec<RecalculatedVerdict>, ExecutionLogError> {
+pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, claims: &[Value], now_unix: i64, expected_evaluator_semantic_version: &str) -> Result<Vec<RecalculatedVerdict>, ExecutionLogError> {
     let closures = verify_execution_log(raw_log)?;
     let ast = contract.ast().map_err(|e| ExecutionLogError { code: "EVAL_CONTRACT", message: e.to_string() })?;
     if ast["protocol"] != "contracta" || ast["version"] != 2 { return reject("EVAL_CONTRACT", "unsupported AST"); }
     if now_unix < 0 { return reject("EVAL_EVIDENCE_FRESHNESS", "trusted time must be nonnegative"); }
+    if expected_evaluator_semantic_version.is_empty() { return reject("EVAL_EVALUATOR_POLICY", "an externally pinned evaluator semantic version is required"); }
     let text = std::str::from_utf8(raw_log).map_err(|_| ExecutionLogError { code: "EVAL_LOG_BINDING", message: "log is not UTF-8".into() })?;
     let rows: Vec<Value> = text[..text.len()-1].split('\n').map(|s| serde_json::from_str(s).expect("log verifier validated JSON")).collect();
     let run_id = rows.first().and_then(|r| r["run_id"].as_str()).ok_or_else(|| ExecutionLogError { code: "EVAL_LOG_BINDING", message: "run identity missing".into() })?;
     if rows.iter().any(|r| r["run_id"].as_str() != Some(run_id)) { return reject("EVAL_LOG_BINDING", "multiple run identities in log"); }
+    for row in &rows {
+        if row["evaluator_semantic_version"].as_str() != Some(expected_evaluator_semantic_version) { return reject("EVAL_EVALUATOR_POLICY", "execution log evaluator version differs from external verifier policy"); }
+        if row["contract_digest"].as_str() != Some(contract.digest.as_str()) { return reject("EVAL_LOG_BINDING", "execution log contains a different contract digest"); }
+    }
+    if rows.iter().any(|r| r["evidence_digest"] != rows[0]["evidence_digest"] || r["source_attestations"] != rows[0]["source_attestations"]) { return reject("EVAL_LOG_BINDING", "execution records disagree on the run evidence bundle"); }
     let values = validated_evidence(&ast, claims, &contract.digest, run_id, now_unix)?;
     let mut results = Vec::new();
     for (index, row) in rows.iter().enumerate() {
