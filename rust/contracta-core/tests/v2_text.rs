@@ -25,7 +25,8 @@ fn rejects_notes_because_they_are_not_yet_bound_by_semantic_digest() {
     let end=b"END CONTRACTA 2\n";
     let at=source.windows(end.len()).position(|w|w==end).unwrap()+end.len();
     let mut body=source[..at].to_vec();
-    body=body.replace_slice(b"-- end guarantees --",b"2 note: not signed\n-- end guarantees --");
+    let text=String::from_utf8(body).unwrap().replace("-- end guarantees --","2 note: not signed\n-- end guarantees --");
+    let body=text.into_bytes();
     let err=parse_contract_body(&body).unwrap_err();
     assert_eq!(err.code,"STATIC_VALIDATION");
 }
