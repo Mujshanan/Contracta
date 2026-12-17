@@ -19,7 +19,7 @@ fn contract()->contracta_core::v2::VerifiedContract{
 }
 fn log(run:&str,d:&str,evidence:&str,refs:Vec<Value>)->Vec<u8>{
  let mut r=serde_json::json!({"protocol_version":"contracta.v2.execution-log.v1","evaluator_semantic_version":"contracta.v2.evaluator.v1","contract_digest":d,"run_id":run,"evidence_digest":evidence,"source_attestations":refs,"selected_clause":"pass_small","verdict":"PASS","assurance_grade":"SOURCE_ATTESTED","step_index":0,"previous_closure_digest":GENESIS});
- let mut b=DOMAIN.to_vec();b.extend_from_slice(&serde_json::to_vec(&r).unwrap());r["closure_digest"]=Value::String(format!("sha256:{:x}",Sha256::digest(b)));let mut out=serde_json::to_vec(&r).unwrap();out.push(b'\\n');out
+ let mut b=DOMAIN.to_vec();b.extend_from_slice(&serde_json::to_vec(&r).unwrap());r["closure_digest"]=Value::String(format!("sha256:{:x}",Sha256::digest(b)));let mut out=serde_json::to_vec(&r).unwrap();out.push(b'\n');out
 }
 #[test]fn rust_consumes_shared_verified_bundle_binding_vectors(){
  let c=contract();let e=bundle();let f=verdict_fixture();
