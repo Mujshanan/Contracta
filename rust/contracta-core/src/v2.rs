@@ -105,6 +105,14 @@ pub fn parse_contract_body(raw:&[u8])->Result<Value,V2Error>{
         let (field,unit,source)=(p[1],p[5],p[11]);
         if !ident(field)||!ident(unit)||!ident(source){return err("LEXICAL_IDENTIFIER","invalid evidence identifier");}
         if !fields.insert(field.to_string()){return err("GRAMMAR_DUPLICATE",format!("duplicate evidence field {field}"));}
+        for value in [p[7], p[9], p[13]] {
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit())
+                || (digits.len() > 1 && digits.starts_with('0'))
+                || (value.starts_with('-') && digits == "0") {
+                return err("GRAMMAR","invalid canonical evidence integer");
+            }
+        }
         if p[7].starts_with('-') || p[9].starts_with('-') { return err("STATIC_VALIDATION", "negative evidence bounds are forbidden"); }
         let lo=uint(p[7],"lower",false)?; let hi=uint(p[9],"upper",false)?; let fresh=uint(p[13],"freshness",false)?;
         if lo>hi{return err("STATIC_VALIDATION",format!("reversed bounds for {field}"));}
