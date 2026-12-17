@@ -80,6 +80,25 @@ class CanonicalIdentityTests(unittest.TestCase):
             verify_contract_signature(ast, source, signature, bytes(32))
         )
 
+    def test_noncanonical_signature_hex_and_extra_fields_rejected(self):
+        ast = adversarial_ast()
+        source = b"source\\n"
+        key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+        signature = sign_contract(key, "contracta-test-signer", ast, source)
+        public_raw = key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        trusted = key_fingerprint(public_raw)
+
+        uppercase = dict(signature)
+        uppercase["sig"] = uppercase["sig"].upper()
+        self.assertFalse(verify_contract_signature(ast, source, uppercase, trusted))
+
+        extended = dict(signature)
+        extended["unrecognized"] = "must-reject"
+        self.assertFalse(verify_contract_signature(ast, source, extended, trusted))
+
 
 if __name__ == "__main__":
     unittest.main()
