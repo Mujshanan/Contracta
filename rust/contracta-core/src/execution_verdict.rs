@@ -1,6 +1,7 @@
 //! Independent first-match verdict recalculation for Contracta v2.
 use crate::execution_log::{verify_execution_log, ExecutionLogError};
 use crate::v2::VerifiedContract;
+use crate::execution_sources::VerifiedEvidenceBundle;
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,8 +57,8 @@ fn first_match(ast: &Value, values: &std::collections::BTreeMap<String, u64>) ->
     reject("EVAL_CONTRACT", "no reachable default clause")
 }
 
-/// Recompute each execution-log decision from a VerifiedContract and source claims returned by the provenance verifier.
-pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, claims: &[Value], now_unix: i64, expected_evaluator_semantic_version: &str) -> Result<Vec<RecalculatedVerdict>, ExecutionLogError> {
+/// Recompute decisions only from a verifier-issued source evidence capability.
+pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, evidence: &VerifiedEvidenceBundle, now_unix: i64, expected_evaluator_semantic_version: &str) -> Result<Vec<RecalculatedVerdict>, ExecutionLogError> {
     let closures = verify_execution_log(raw_log)?;
     let ast = contract.ast().map_err(|e| ExecutionLogError { code: "EVAL_CONTRACT", message: e.to_string() })?;
     if ast["protocol"] != "contracta" || ast["version"] != 2 { return reject("EVAL_CONTRACT", "unsupported AST"); }
@@ -72,7 +73,9 @@ pub fn recalculate_execution_log(raw_log: &[u8], contract: &VerifiedContract, cl
         if row["contract_digest"].as_str() != Some(contract.digest.as_str()) { return reject("EVAL_LOG_BINDING", "execution log contains a different contract digest"); }
     }
     if rows.iter().any(|r| r["evidence_digest"] != rows[0]["evidence_digest"] || r["source_attestations"] != rows[0]["source_attestations"]) { return reject("EVAL_LOG_BINDING", "execution records disagree on the run evidence bundle"); }
-    let values = validated_evidence(&ast, claims, &contract.digest, run_id, now_unix)?;
+    if evidence.run_id() != run_id || evidence.contract_digest() != contract.digest { return reject("EVAL_EVIDENCE_BINDING", "verified evidence bundle belongs to another run or contract"); }
+    if evidence.evidence_digest() != rows[0]["evidence_digest"].as_str().unwrap_or("") || evidence.source_attestation_digests() != rows[0]["source_attestations"].as_array().map(Vec::as_slice).unwrap_or(&[]) { return reject("EVAL_EVIDENCE_BINDING", "verified evidence bundle does not match execution-log evidence references"); }
+    let values = validated_evidence(&ast, evidence.source_claims(), &contract.digest, run_id, now_unix)?;
     let mut results = Vec::new();
     for (index, row) in rows.iter().enumerate() {
         let (verdict, clause) = first_match(&ast, &values)?;
