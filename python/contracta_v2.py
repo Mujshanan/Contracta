@@ -221,7 +221,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
     for i, line in enumerate(rls):
         if line == "clause: default verdict: ABSTAIN when: default":
             if default or i != len(rls) - 1:
-                reject("GRAMMAR_RULE", "exactly one default clause must be last")
+                reject("STATIC_VALIDATION", "exactly one default clause must be last")
             default = True
             rules.append({"clause_id": "default", "verdict": "ABSTAIN",
                           "condition": {"kind": "default"}})
