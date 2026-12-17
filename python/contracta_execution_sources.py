@@ -34,6 +34,8 @@ def verify_source_attestation(
     now_unix:int, consumed_nonces:Iterable[str]=(),
 )->dict[str,Any]:
     """Verify one signed source claim under an independently provisioned source policy."""
+    if type(now_unix) is not int or not 0<=now_unix<=(1<<63)-1:
+        _reject("SOURCE_TIME","now_unix must be a nonnegative signed-64-bit integer")
     a=_parse_attestation(raw)
     if a["protocol_version"]!=PROFILE: _reject("SOURCE_SCHEMA","unsupported source-attestation profile")
     for k in ("attestation_id","source_id","run_id","evidence_id","quantity","unit","method_id","nonce"):
