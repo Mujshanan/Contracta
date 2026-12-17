@@ -6,9 +6,11 @@ import json
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from contracta.spec001 import _canonical, parse_contract
 from contracta.spec001_trust import TrustPolicy, TrustedKey, TrustVerdict
 from contracta.spec001_policy import (
     PolicyVerdict,
+    PolicyVerification,
     canonical_policy_bytes,
     verify_policy_envelope,
     evaluate_authenticated_signer_trust,
