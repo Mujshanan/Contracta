@@ -143,6 +143,22 @@ def generate_adversarial_payload(
     raise ValueError(f"Unknown payload mode: {mode!r}")
 
 
+def stable_payload(value: Any) -> Any:
+    if isinstance(value, float):
+        if value != value:
+            return ("float", "nan")
+        if value == float("inf"):
+            return ("float", "+inf")
+        if value == float("-inf"):
+            return ("float", "-inf")
+        return ("float", value.hex())
+    if isinstance(value, dict):
+        return tuple((key, stable_payload(item)) for key, item in sorted(value.items()))
+    if isinstance(value, list):
+        return tuple(stable_payload(item) for item in value)
+    return value
+
+
 class SeededAdversarialEnvelopeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.ast = adversarial_ast()
@@ -178,7 +194,7 @@ class SeededAdversarialEnvelopeTests(unittest.TestCase):
         def sequence(seed: int) -> list[tuple[str, dict[str, Any]]]:
             rng = random.Random(seed)
             return [
-                (mode, generate_adversarial_payload(rng, self.ast, mode))
+                (mode, stable_payload(generate_adversarial_payload(rng, self.ast, mode)))
                 for mode in ("valid_boundary", "bool_poison", "float_poison",
                              "out_of_range", "array_length", "key_mutation")
                 for _ in range(20)
