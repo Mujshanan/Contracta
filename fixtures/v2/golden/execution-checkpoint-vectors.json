@@ -1,0 +1,98 @@
+{
+  "profile": "contracta.v2.execution-checkpoint-v1-fixtures",
+  "trusted_fingerprint": "sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+  "test_key_note": "Public test vector only. The corresponding deterministic private seed is test-only and must never be used for production signing.",
+  "valid_records": [
+    {
+      "protocol_version": "contracta.v2.execution-log.v1",
+      "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+      "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "run_id": "run_demo_001",
+      "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "source_attestations": [
+        "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "selected_clause": "pass_small",
+      "verdict": "PASS",
+      "assurance_grade": "SOURCE_ATTESTED",
+      "step_index": 0,
+      "previous_closure_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "closure_digest": "sha256:0478b31b3b5aadf74ef846de1d25b72ef792403a6b4fbdc249615d3f2b4309"
+    },
+    {
+      "protocol_version": "contracta.v2.execution-log.v1",
+      "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+      "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "run_id": "run_demo_001",
+      "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "source_attestations": [
+        "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "selected_clause": "pass_small",
+      "verdict": "PASS",
+      "assurance_grade": "SOURCE_ATTESTED",
+      "step_index": 1,
+      "previous_closure_digest": "sha256:0478b31b3b5aadf74ef846de1d25b72ef792403a6b4fbdc249615d1f3d2b4309",
+      "closure_digest": "sha256:fd7476bee06fe75024663d5a2db5a637b95ddf85a273c047323f6198e31ea1c2"
+    },
+    {
+      "protocol_version": "contracta.v2.execution-log.v1",
+      "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+      "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "run_id": "run_demo_001",
+      "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "source_attestations": [
+        "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "selected_clause": "pass_small",
+      "verdict": "PASS",
+      "assurance_grade": "SOURCE_ATTESTED",
+      "step_index": 2,
+      "previous_closure_digest": "sha256:fd7476bee06fe75024663d5a2db5a637b95ddf85a273c047323f6198e31ea1c2",
+      "closure_digest": "sha256:5febf6a1e2ab2708491bfb5f25d619b0c319b5efe040d45ee6691352c8f29400"
+    }
+  ],
+  "valid_checkpoint": {
+    "protocol_version": "contracta.v2.execution-checkpoint.v1",
+    "run_id": "run_demo_001",
+    "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "record_count": 3,
+    "final_step_index": 2,
+    "final_closure_digest": "sha256:5febf6a1e2ab2708491bfb5f25d619b0c319b5efe040d45ee6691352c8f29400",
+    "signer_fingerprint": "sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+    "public_key": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "signature": "6e2a756d73aaa3adefdc1cc810b60db244ca7e768920850f0329901d301a138355586ea744f1b068daa5a3f5d1820de702852a35275832c7968092bf76457c0a"
+  },
+  "negative_vectors": [
+    {
+      "id": "truncated_log",
+      "operation": "truncate_log",
+      "expected_code": "CHECKPOINT_MISMATCH"
+    },
+    {
+      "id": "tampered_signature",
+      "operation": "tamper_checkpoint_signature",
+      "expected_code": "CHECKPOINT_SIGNATURE"
+    },
+    {
+      "id": "wrong_external_trust_pin",
+      "operation": "wrong_external_trust_pin",
+      "expected_code": "CHECKPOINT_TRUST"
+    },
+    {
+      "id": "record_count_mismatch",
+      "operation": "alter_checkpoint_record_count",
+      "expected_code": "CHECKPOINT_MISMATCH"
+    },
+    {
+      "id": "checkpoint_replay_other_run",
+      "operation": "replay_checkpoint_on_other_run",
+      "expected_code": "CHECKPOINT_MISMATCH"
+    },
+    {
+      "id": "final_closure_mismatch",
+      "operation": "alter_checkpoint_final_closure",
+      "expected_code": "CHECKPOINT_MISMATCH"
+    }
+  ]
+}
