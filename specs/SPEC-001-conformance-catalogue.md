@@ -30,9 +30,11 @@ Status: normative draft inventory. Parser tests cover the implemented subset; de
 | SIG-003 | valid public key and matching fingerprint | shape accepted | trailer |
 | SIG-004 | mismatched fingerprint | TRAILER_KEY_FINGERPRINT | trailer |
 | SIG-005 | partial trailer | TRAILER_FORMAT | trailer |
+| SIG-006 | supplied digest equals canonical SHA-256 | accept | trailer/canonicalizer |
+| SIG-007 | syntactically valid but incorrect digest | TRAILER_HASH_MISMATCH | trailer/canonicalizer |
 | SEM-001 | zero denominator | ABSTAIN before ratio | deferred evaluator |
 | SEM-002 | missing/nonfinite/out-of-range evidence | ABSTAIN | deferred evaluator |
 | SEM-003 | admitted evidence with shortfall | FAIL | deferred evaluator |
 | SEM-004 | admitted evidence satisfying first matching rule | PASS | deferred evaluator |
 
-Zero-filled digest/signature values are shape fixtures only. Hash and signature are excluded from canonical identity; public key and key fingerprint are included.
+Zero-filled digest/signature values are shape fixtures only. Hash and signature are excluded from canonical identity; public key and key fingerprint are included. A supplied hash is nevertheless checked against the computed canonical digest; an incorrect hash rejects the document.
