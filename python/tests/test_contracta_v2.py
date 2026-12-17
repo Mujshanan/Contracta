@@ -201,7 +201,7 @@ class ContractaV2ParserTests(unittest.TestCase):
              "LEXICAL_FORBIDDEN"),
             ("AT-08 hidden_unicode", body.replace(b"demo_contract", b"demo\\xe2\\x80\\xaecontract"),
              "LEXICAL_ASCII"),
-            ("AT-09 mixed_line_endings", body.replace(b"\\n", b"\\r\\n"),
+            ("AT-09 mixed_line_endings", body.replace(b"\n", b"\r\n"),
              "LINE_ENDING"),
             ("AT-11 unicode_digits", body.replace(b"1 id:", "١ id:".encode()),
              "LEXICAL_ASCII"),
@@ -223,7 +223,7 @@ class ContractaV2ParserTests(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, expected)
 
     def test_signed_trailer_attack_vectors(self):
-        duplicate_trailer = self.source + b"hash: sha256:" + b"0" * 64 + b"\\n"
+        duplicate_trailer = self.source + b"hash: sha256:" + b"0" * 64 + b"\n"
         bad_digest = self.source.replace(
             b"hash: sha256:5682", b"hash: md5:5682", 1)
         bad_signature = self.source.replace(
