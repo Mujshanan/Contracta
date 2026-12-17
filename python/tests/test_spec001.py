@@ -52,8 +52,10 @@ def test_duplicate_path_and_gap():
     assert "GAP" in codes(BASE.replace("¶2.1 charge", "¶2.2 charge"))
 
 
-def test_connector_depth_mismatch():
+def test_connector_depth_and_parent_mismatch():
     assert "TREE_MISMATCH" in codes(BASE.replace("├── ¶1.1", "│   ├── ¶1.1"))
+    wrong_parent = BASE.replace("├── ¶1.1 name", "├── ¶9.1 name")
+    assert "TREE_MISMATCH" in codes(wrong_parent)
 
 
 def test_free_standing_clause():
@@ -119,6 +121,8 @@ def test_incomplete_trailer_rejected():
     assert "TRAILER_FORMAT" in codes(BASE.replace("END CONTRACT", trailer + "END CONTRACT"))
 
 
-def test_delimiter_errors():
+def test_delimiter_and_unterminated_input_errors():
     assert "DELIMITER_ERROR" in codes(BASE.replace("END CONTRACT", "CONTRACT duplicate\nEND CONTRACT"))
     assert "DELIMITER_ERROR" in codes(BASE.replace("END CONTRACT", "END CONTRACT\nextra"))
+    unterminated = BASE.replace("END CONTRACT", "").replace("¶2.2 reserve_wh : [0, 100000]", "¶2.2 reserve_wh := value +")
+    assert "CONTINUATION_ERROR" in codes(unterminated)
