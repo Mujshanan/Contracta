@@ -122,7 +122,7 @@ All requirement identifiers are unique. Free-form notes are prohibited in signed
 
 ## 4. Canonical semantic object
 
-The parser emits the typed object defined in [Contracta v2 Semantic AST v1](contracta-v2-ast-v1.md). It does not preserve source formatting or note text in the semantic object. The AST is serialized as UTF-8 JSON with:
+The parser emits the typed object defined in [Contracta v2 Semantic AST v1](contracta-v2-ast-v1.md). It does not preserve source formatting. Free-form note clauses are prohibited. The AST is serialized as UTF-8 JSON with:
 - object keys sorted by Unicode code point (all keys are ASCII in v1);
 - no insignificant whitespace;
 - strings escaped according to RFC 8259;
