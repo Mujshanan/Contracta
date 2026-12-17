@@ -283,3 +283,48 @@ fn rust_v2_signed_contract_rejects_signature_and_trailer_mutations() {
     ).unwrap_err();
     assert_eq!(error.code, "TRAILER_SHAPE");
 }
+
+
+#[test]
+fn rust_v2_consumes_shared_signed_rejection_vectors_with_exact_categories() {
+    let root = "../../fixtures/v2/golden";
+    let source = fs::read_to_string(format!("{root}/minimal.contracta")).unwrap();
+    let manifest = fs::read_to_string(format!("{root}/minimal.manifest.json")).unwrap();
+    let vectors: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/signed-rejection-vectors.json")).unwrap()
+    ).unwrap();
+    assert_eq!(vectors["profile"], "contracta.v2.signed-rejection-vectors");
+    let original_pin = "sha256:52ab59d88ec7c43c3215681a469e54c4f32494318eb2aee2b5b6c98d36f8cb93";
+
+    for vector in vectors["vectors"].as_array().unwrap() {
+        let id = vector["id"].as_str().unwrap();
+        let target = vector["target"].as_str().unwrap();
+        let operation = vector["operation"].as_str().unwrap();
+        let mut candidate_source = source.clone();
+        let mut candidate_manifest = manifest.clone();
+        let mut candidate_pin = original_pin.to_string();
+        let value = match target {
+            "source" => &mut candidate_source,
+            "manifest" => &mut candidate_manifest,
+            "trust_pin" => &mut candidate_pin,
+            other => panic!("unsupported signed fixture target: {other}"),
+        };
+        match operation {
+            "replace" => {
+                let from = vector["from"].as_str().unwrap();
+                let to = vector["to"].as_str().unwrap();
+                assert!(value.contains(from), "fixture source missing token for {id}");
+                *value = value.replacen(from, to, 1);
+            }
+            "append" => value.push_str(vector["to"].as_str().unwrap()),
+            other => panic!("unsupported signed fixture operation: {other}"),
+        }
+        let error = contracta_core::v2::verify_signed_contract(
+            candidate_source.as_bytes(),
+            candidate_manifest.as_bytes(),
+            &candidate_pin,
+            None,
+        ).unwrap_err();
+        assert_eq!(error.code, vector["expected_code"].as_str().unwrap(), "{id}");
+    }
+}
