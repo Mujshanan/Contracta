@@ -1,7 +1,7 @@
 //! Contracta Core v1 parser, validator, and fail-closed evaluator.
 
 use num_bigint::BigUint;
-use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::collections::HashSet;
 use std::fmt;
@@ -129,9 +129,6 @@ pub struct EvaluationResult {
     pub triggered_rules: Vec<String>,
     pub rule_outcomes: Vec<RuleOutcome>,
 }
-
-trait SerializeVerdict {}
-impl SerializeVerdict for Verdict {}
 
 struct NoDuplicateKeys;
 impl<'de> DeserializeSeed<'de> for NoDuplicateKeys {
