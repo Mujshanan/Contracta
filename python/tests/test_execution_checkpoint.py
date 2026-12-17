@@ -9,7 +9,6 @@ class ExecutionCheckpointTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.fixture=json.loads(FIXTURE.read_text(encoding="ascii"))
-  cls.log=json.dumps(cls.fixture["valid_records"],sort_keys=True,separators=(",",":"))
   cls.log=b"".join(json.dumps(x,sort_keys=True,separators=(",",":")).encode("ascii")+b"\n" for x in cls.fixture["valid_records"])
   cls.checkpoint=cls.fixture["valid_checkpoint"]
   cls.pin=cls.fixture["trusted_fingerprint"]
@@ -26,7 +25,7 @@ class ExecutionCheckpointTests(unittest.TestCase):
    if op=="truncate_log": log=b"".join(json.dumps(x,sort_keys=True,separators=(",",":")).encode()+b"\n" for x in self.fixture["valid_records"][:-1])
    elif op=="tamper_checkpoint_signature": cp["signature"]="0"*128
    elif op=="wrong_external_trust_pin": pin="sha256:"+"9"*64
-   elif op=="alter_checkpoint_record_count": cp["record_count"]=2
+   elif op=="alter_checkpoint_record_count": cp["record_count"]=2; cp["final_step_index"]=1
    elif op=="replay_checkpoint_on_other_run": cp["run_id"]="run_other"
    elif op=="alter_checkpoint_final_closure": cp["final_closure_digest"]="sha256:"+"9"*64
    else: self.fail(f"unknown operation: {op}")
