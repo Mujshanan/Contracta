@@ -124,6 +124,13 @@ def evaluate_contract(ast: Any, envelope: Any) -> dict[str, Any]:
                 "env": values, "derived": {},
             }
 
+    # Preconditions must be decidable from admitted primitive evidence and
+    # constants; they cannot depend on values computed after the gate.
+    derived_ids = {d["id"] for d in declarations if d["kind"] == "derived"}
+    for precondition in definitions["preconditions"]:
+        if _references(precondition["predicate"]) & derived_ids:
+            raise ContractaError(f"PRECONDITION_DEPENDS_ON_DERIVED:{precondition['id']}")
+
     # Static dependencies must describe the expression exactly; otherwise
     # the topological order is not a trustworthy execution plan.
     for declaration in declarations:
