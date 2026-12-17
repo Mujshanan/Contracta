@@ -237,6 +237,15 @@ pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
     if !raw.is_ascii() {
         return err("LEXICAL_ASCII", "manifest must be ASCII");
     }
+    // Match Python's duplicate-key rejection before serde_json's map can
+    // collapse duplicate object members into a single value.
+    for key in MANIFEST_KEYS {
+        let token = format!("\\\"{}\\\":", key);
+        let occurrences = raw.windows(token.len()).filter(|window| *window == token.as_bytes()).count();
+        if occurrences > 1 {
+            return err("GRAMMAR_DUPLICATE", format!("duplicate manifest key {key}"));
+        }
+    }
     let value: Value = serde_json::from_slice(raw)
         .map_err(|e| V2Error::new("GRAMMAR", format!("invalid manifest JSON: {e}")))?;
     let object = value.as_object()
