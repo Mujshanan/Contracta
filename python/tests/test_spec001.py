@@ -314,7 +314,7 @@ def test_trust_policy_abstains_for_unknown_key_or_malformed_policy():
 def test_trust_policy_rejects_invalid_signature_even_for_authorized_key():
     source = signed_document()
     tampered = re.sub(
-        r"(¶0\\.2 sig := ed25519:)[0-9a-fA-F]{128}",
+        r"(¶0\.2 sig := ed25519:)[0-9a-fA-F]{128}",
         lambda match: match.group(1) + "00" * 64,
         source,
         count=1,
