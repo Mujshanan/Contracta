@@ -417,7 +417,7 @@ class ContractaV2ParserTests(unittest.TestCase):
                 lines = self.source.splitlines()
                 index = next(i for i, line in enumerate(lines) if line.startswith(marker))
                 lines[index] = marker + (b"0" * length)
-                mutated = b"\\n".join(lines) + b"\\n"
+                mutated = b"\n".join(lines) + b"\n"
                 with self.assertRaises(ContractaV2Error) as ctx:
                     verify_signed_contract(mutated, self.manifest, self.pin)
                 self.assertEqual(ctx.exception.code, "TRAILER_ENCODING")
