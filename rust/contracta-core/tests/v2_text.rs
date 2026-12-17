@@ -30,3 +30,20 @@ fn rejects_notes_because_they_are_not_yet_bound_by_semantic_digest() {
     let err=parse_contract_body(&body).unwrap_err();
     assert_eq!(err.code,"STATIC_VALIDATION");
 }
+
+#[test]
+fn parser_rejections_match_python_protocol_categories() {
+    let source=fs::read(root().join("fixtures/v2/golden/minimal.contracta")).unwrap();
+    let end=b"END CONTRACTA 2\\n";
+    let at=source.windows(end.len()).position(|w|w==end).unwrap()+end.len();
+    let body=&source[..at];
+    let cases:Vec<(Vec<u8>,&str)>=vec![
+        (body.replace(b"\\n",b"\\r\\n"),"LINE_ENDING"),
+        (body.replace(b"curr_norm <= 100",b"missing <= 100"),"STATIC_VALIDATION"),
+        (body.replace(b"lower: 0 upper: 1000000",b"lower: 9 upper: 2"),"STATIC_VALIDATION"),
+        (body.replace(b"2 clause: default verdict: ABSTAIN when: default\\n",b""),"STATIC_VALIDATION"),
+    ];
+    for (mutated,expected) in cases {
+        assert_eq!(parse_contract_body(&mutated).unwrap_err().code,expected);
+    }
+}
