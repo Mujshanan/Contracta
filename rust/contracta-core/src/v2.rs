@@ -243,7 +243,7 @@ pub fn contract_digest(ast: &Value) -> Result<String, V2Error> {
 }
 
 
-fn duplicate_top_level_json_key(raw: &[u8]) -> Option<String> {
+fn duplicate_json_key(raw: &[u8]) -> Option<String> {
     fn ws(raw: &[u8], i: &mut usize) {
         while *i < raw.len() && matches!(raw[*i], b' ' | b'\n' | b'\r' | b'\t') {
             *i += 1;
@@ -261,47 +261,67 @@ fn duplicate_top_level_json_key(raw: &[u8]) -> Option<String> {
         }
         None
     }
-    let mut i = 0;
-    ws(raw, &mut i);
-    if raw.get(i) != Some(&b'{') { return None; }
-    i += 1;
-    let mut seen = BTreeSet::new();
-    loop {
-        ws(raw, &mut i);
-        if raw.get(i) == Some(&b'}') { return None; }
-        let end = string_end(raw, i)?;
-        let key: String = serde_json::from_slice(&raw[i..end]).ok()?;
-        if !seen.insert(key.clone()) { return Some(key); }
-        i = end;
-        ws(raw, &mut i);
-        if raw.get(i) != Some(&b':') { return None; }
-        i += 1;
-        ws(raw, &mut i);
-
-        let mut depth = 0usize;
-        let mut in_string = false;
-        let mut escaped = false;
-        while i < raw.len() {
-            let byte = raw[i];
-            if in_string {
-                if escaped { escaped = false; }
-                else if byte == b'\\' { escaped = true; }
-                else if byte == b'"' { in_string = false; }
-            } else {
-                match byte {
-                    b'"' => in_string = true,
-                    b'{' | b'[' => depth += 1,
-                    b'}' | b']' if depth > 0 => depth -= 1,
-                    b',' if depth == 0 => break,
-                    b'}' if depth == 0 => return None,
-                    _ => {}
+    fn scan_value(raw: &[u8], i: &mut usize, depth: usize) -> Option<String> {
+        if depth > 128 { return None; }
+        ws(raw, i);
+        match *raw.get(*i)? {
+            b'{' => {
+                *i += 1;
+                let mut seen = BTreeSet::new();
+                loop {
+                    ws(raw, i);
+                    if raw.get(*i) == Some(&b'}') { *i += 1; return None; }
+                    let end = string_end(raw, *i)?;
+                    let key: String = serde_json::from_slice(&raw[*i..end]).ok()?;
+                    if !seen.insert(key.clone()) { return Some(key); }
+                    *i = end;
+                    ws(raw, i);
+                    if raw.get(*i) != Some(&b':') { return None; }
+                    *i += 1;
+                    if let Some(duplicate) = scan_value(raw, i, depth + 1) {
+                        return Some(duplicate);
+                    }
+                    ws(raw, i);
+                    match raw.get(*i) {
+                        Some(b',') => *i += 1,
+                        Some(b'}') => { *i += 1; return None; }
+                        _ => return None,
+                    }
                 }
             }
-            i += 1;
+            b'[' => {
+                *i += 1;
+                loop {
+                    ws(raw, i);
+                    if raw.get(*i) == Some(&b']') { *i += 1; return None; }
+                    if let Some(duplicate) = scan_value(raw, i, depth + 1) {
+                        return Some(duplicate);
+                    }
+                    ws(raw, i);
+                    match raw.get(*i) {
+                        Some(b',') => *i += 1,
+                        Some(b']') => { *i += 1; return None; }
+                        _ => return None,
+                    }
+                }
+            }
+            b'"' => {
+                *i = string_end(raw, *i)?;
+                None
+            }
+            _ => {
+                let start = *i;
+                while *i < raw.len()
+                    && !matches!(raw[*i], b',' | b']' | b'}' | b' ' | b'\n' | b'\r' | b'\t')
+                {
+                    *i += 1;
+                }
+                if *i == start { None } else { None }
+            }
         }
-        if raw.get(i) == Some(&b',') { i += 1; }
-        else { return None; }
     }
+    let mut i = 0;
+    scan_value(raw, &mut i, 0)
 }
 
 pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
@@ -311,8 +331,8 @@ pub fn parse_manifest(raw: &[u8]) -> Result<Value, V2Error> {
     if !raw.is_ascii() {
         return err("LEXICAL_ASCII", "manifest must be ASCII");
     }
-    // Detect duplicate top-level members without matching key-like text inside strings.
-    if let Some(key) = duplicate_top_level_json_key(raw) {
+    // Detect duplicate object members at every depth without matching key-like text inside strings.
+    if let Some(key) = duplicate_json_key(raw) {
         return err("GRAMMAR_DUPLICATE", format!("duplicate manifest key {key}"));
     }
     let value: Value = serde_json::from_slice(raw)
