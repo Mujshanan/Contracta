@@ -1,0 +1,40 @@
+{
+  "profile": "contracta.v2.manifest-rejection-vectors",
+  "version": 1,
+  "vectors": [
+    {
+      "id": "duplicate_generator_key",
+      "operation": "replace",
+      "from": "\"generator\":\"fixture_generator\"",
+      "to": "\"generator\":\"fixture_generator\",\"generator\":\"fixture_generator\"",
+      "expected_code": "GRAMMAR_DUPLICATE"
+    },
+    {
+      "id": "noncanonical_whitespace",
+      "operation": "replace",
+      "from": "{\"contract_core_digest\"",
+      "to": "{ \"contract_core_digest\"",
+      "expected_code": "CANONICALIZATION"
+    },
+    {
+      "id": "trailing_newline",
+      "operation": "append",
+      "to": "\n",
+      "expected_code": "CANONICALIZATION"
+    },
+    {
+      "id": "numeric_generator_version",
+      "operation": "replace",
+      "from": "\"generator_version\":\"1\"",
+      "to": "\"generator_version\":1",
+      "expected_code": "LEXICAL_FORBIDDEN"
+    },
+    {
+      "id": "unknown_manifest_key",
+      "operation": "replace",
+      "from": "\"generator\":\"fixture_generator\"",
+      "to": "\"generator\":\"fixture_generator\",\"unexpected\":\"x\"",
+      "expected_code": "STATIC_VALIDATION"
+    }
+  ]
+}
