@@ -1,0 +1,23 @@
+{
+  "profile": "contracta.v2.execution-provenance-v1-fixtures",
+  "trusted_authorizer_fingerprint": "sha256:21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+  "trusted_checkpoint_fingerprint": "sha256:56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+  "allowed_evaluator_versions": ["contracta.v2.evaluator.v1"],
+  "valid_authorization": {
+    "protocol_version": "contracta.v2.run-authorization.v1",
+    "authorization_id": "auth_demo_001",
+    "run_id": "run_demo_001",
+    "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+    "evidence_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "authorizer_fingerprint": "sha256:21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+    "public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    "signature": "36027d3368d8138fb9087e0699799afb875087e711191eae065734eac47d2a527cc42072cb46614137592b57f680ddc7b4bbd23a47b6a590ec62221840d93305"
+  },
+  "negative_vectors": [
+    {"id":"authorization_signature_tamper","operation":"tamper_authorization_signature","expected_code":"PROVENANCE_SIGNATURE"},
+    {"id":"authorizer_trust_pin_mismatch","operation":"wrong_authorizer_trust_pin","expected_code":"PROVENANCE_TRUST"},
+    {"id":"evaluator_not_allowlisted","operation":"disallowed_evaluator","expected_code":"PROVENANCE_POLICY"},
+    {"id":"authorizer_checkpoint_key_collision","operation":"checkpoint_trust_collides_with_authorizer","expected_code":"PROVENANCE_ROLE_SEPARATION"}
+  ]
+}
