@@ -38,6 +38,10 @@ class TrustPolicy:
 def _policy_is_well_formed(policy: TrustPolicy) -> bool:
     if type(policy) is not TrustPolicy:
         return False
+    if type(policy.version) is not str or type(policy.policy_id) is not str:
+        return False
+    if type(policy.keys) is not tuple:
+        return False
     if policy.version != "SPEC-001-TRUST/1":
         return False
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", policy.policy_id):
@@ -45,6 +49,9 @@ def _policy_is_well_formed(policy: TrustPolicy) -> bool:
     seen: set[str] = set()
     for entry in policy.keys:
         if type(entry) is not TrustedKey or type(entry.revoked) is not bool:
+            return False
+        if type(entry.fingerprint_sha256) is not str or type(entry.public_key_hex) is not str:
+            return False
             return False
         if not re.fullmatch(r"[0-9a-f]{64}", entry.fingerprint_sha256):
             return False
@@ -56,7 +63,7 @@ def _policy_is_well_formed(policy: TrustPolicy) -> bool:
         if entry.fingerprint_sha256 in seen:
             return False
         seen.add(entry.fingerprint_sha256)
-        if type(entry.scopes) is not tuple or not entry.scopes:
+        if type(entry.scopes) is not tuple or not entry.scopes or len(set(entry.scopes)) != len(entry.scopes):
             return False
         if any(
             type(scope) is not str
