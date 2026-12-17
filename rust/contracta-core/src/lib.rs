@@ -73,7 +73,7 @@ pub struct Evidence {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ValidationError {
-    #[error("document exceeds the {MAX_DOCUMENT_BYTES}-byte limit")]
+    #[error("document exceeds the 1048576-byte limit")]
     DocumentTooLarge,
     #[error("invalid JSON or wire shape: {0}")]
     Deserialize(String),
@@ -81,15 +81,15 @@ pub enum ValidationError {
     EmptyContractId,
     #[error("unsupported Contracta Core version: {0}")]
     UnsupportedVersion(u64),
-    #[error("contract must contain between 1 and {MAX_RULES} rules")]
+    #[error("contract must contain between 1 and 256 rules")]
     RuleCount,
     #[error("rule names must be non-empty and unique")]
     RuleNames,
     #[error("on_fail must not be PASS")]
     InvalidFailureAction,
-    #[error("predicate depth exceeds {MAX_PREDICATE_DEPTH}")]
+    #[error("predicate depth exceeds 32")]
     PredicateDepth,
-    #[error("predicate node count exceeds {MAX_PREDICATE_NODES}")]
+    #[error("predicate node count exceeds 4096")]
     PredicateNodeCount,
     #[error("predicate numeric fields must be nonnegative integers")]
     NonNaturalNumber,
@@ -206,7 +206,7 @@ fn validate_predicate(
 // added. The wire specification remains mathematical-integer based.
 fn natural(number: &serde_json::Number) -> Result<u128, ValidationError> {
     let raw = number.to_string();
-    if raw.starts_with('-') || raw.contains(['.', 'e', 'E']) {
+    if raw.starts_with('-') || raw.contains('.') || raw.contains('e') || raw.contains('E') {
         return Err(ValidationError::NonNaturalNumber);
     }
     raw.parse::<u128>().map_err(|_| ValidationError::NonNaturalNumber)
