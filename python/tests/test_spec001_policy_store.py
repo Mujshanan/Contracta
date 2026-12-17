@@ -4,7 +4,6 @@ import hashlib
 import sqlite3
 import threading
 
-import pytest
 
 from contracta.spec001_policy_store import (
     PolicyStateError,
@@ -85,13 +84,21 @@ def test_invalid_inputs_fail_without_mutating_state(tmp_path):
 def test_corrupt_database_fails_closed(tmp_path):
     database = tmp_path / "corrupt.sqlite3"
     database.write_bytes(b"not a sqlite database")
-    with pytest.raises(PolicyStateError):
+    try:
         SQLitePolicyStateStore(database)
+    except PolicyStateError:
+        pass
+    else:
+        raise AssertionError("corrupt database must fail closed")
 
 
 def test_memory_database_is_not_accepted_as_durable_storage():
-    with pytest.raises(ValueError):
+    try:
         SQLitePolicyStateStore(":memory:")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("in-memory database must not be accepted")
 
 
 
@@ -101,5 +108,9 @@ def test_unrecognized_database_schema_fails_closed(tmp_path):
     connection.execute("CREATE TABLE policy_state (sequence TEXT)")
     connection.commit()
     connection.close()
-    with pytest.raises(PolicyStateError):
+    try:
         SQLitePolicyStateStore(database)
+    except PolicyStateError:
+        pass
+    else:
+        raise AssertionError("unknown database schema must fail closed")
