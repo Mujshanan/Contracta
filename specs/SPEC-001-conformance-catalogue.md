@@ -51,3 +51,5 @@ Zero-filled digest/signature values are shape fixtures only. Hash and signature 
 | TRUST-007 | invalid parser result | ABSTAIN | trust policy |
 
 The trust-policy reference layer assumes authenticated external policy provisioning. Its outcomes do not authenticate the policy source, provide trusted time, or prevent replay.
+
+| SIG-011 | caller-constructed result has forged canonical bytes, digest, or key fingerprint | reject | crypto verifier |
