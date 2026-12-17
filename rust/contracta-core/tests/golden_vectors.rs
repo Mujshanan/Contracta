@@ -1,4 +1,4 @@
-use contracta_core::{parse_contract, ValidationError};
+use contracta_core::parse_contract;
 use serde_json::Value;
 use std::fs;
 
@@ -35,9 +35,6 @@ fn golden_contract_vectors_are_accepted_or_rejected_as_expected() {
                 Some("INVALID") => assert!(result.is_err(), "{id}"),
                 _ => {
                     if id == "large-integer-exact-product" {
-                        // This first Rust validator intentionally documents its
-                        // u128 implementation boundary; evaluator parity is a
-                        // later milestone, not asserted by this loader test.
                         assert!(result.is_ok(), "{id}");
                     }
                 }
