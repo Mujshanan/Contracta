@@ -372,7 +372,7 @@ def parse_signed_contract(text: str) -> tuple[str, dict[str, str]]:
         _fail("invalid Ed25519 signature encoding")
     if not re.fullmatch(r"[0-9a-f]{64}", parsed["pub"]):
         _fail("invalid Ed25519 public-key encoding")
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}", parsed["key"]):
+    if not re.fullmatch(r"[0-9a-f]{64}", parsed["key"]):
         _fail("invalid public-key fingerprint syntax")
     return body, parsed
 
@@ -392,7 +392,7 @@ def verify_signed_contract(
         _fail("contract hash mismatch")
     public_key = bytes.fromhex(trailer["pub"])
     fingerprint = "sha256:" + hashlib.sha256(public_key).hexdigest()
-    if trailer["key"] != fingerprint:
+    if trailer["key"] != fingerprint.removeprefix("sha256:"):
         _fail("embedded public-key fingerprint mismatch")
     if fingerprint != expected_fingerprint:
         _fail("public key does not match independently trusted fingerprint")
