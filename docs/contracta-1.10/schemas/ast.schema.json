@@ -65,7 +65,7 @@
         { "type": "object", "additionalProperties": false, "required": ["node", "name"], "properties": { "node": { "const": "Ref" }, "name": { "$ref": "#/$defs/identifier" } } },
         { "type": "object", "additionalProperties": false, "required": ["node", "op", "args"], "properties": {
           "node": { "const": "Call" },
-          "op": { "enum": ["add", "sub", "mul", "min", "max", "abs", "clamp", "ratio", "percent", "sum", "count", "max_of"] },
+          "op": { "enum": ["add", "sub", "mul", "min", "max", "abs", "clamp", "ratio", "percent", "sum", "count", "max_of", "lt", "lte", "gt", "gte", "eq", "ne"] },
           "args": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "$ref": "#/$defs/expression" } }
         } }
       ]
