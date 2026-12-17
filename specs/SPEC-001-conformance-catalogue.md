@@ -98,3 +98,23 @@ The policy authentication reference implementation verifies signatures and compa
 The SQLite adapter uses WAL, synchronous=FULL, and an immediate write transaction. These settings provide transactional local persistence under the filesystem and SQLite durability assumptions. They do not prevent an attacker with sufficient filesystem/backup privileges from replacing or restoring the database. Strong rollback resistance requires protected or externally anchored monotonic state. Root rotation/recovery is deliberately not automated; changing a pinned root requires a separately reviewed migration.
 
 | POLICY-011 | signed policy ID differs from the host-pinned expected policy ID, or expected ID is missing | ABSTAIN; do not create a new sequence namespace | policy identity gate |
+
+
+## Root rotation and recovery conformance catalogue
+
+| ID | Condition | Required result | Layer |
+|---|---|---|---|
+| ROOT-001 | current root signs transition and successor proves possession | VERIFIED; update root pin and epoch atomically | normal rotation |
+| ROOT-002 | transition signed by a key other than current root | REJECTED; no state change | normal rotation |
+| ROOT-003 | successor proof is invalid | REJECTED; no state change | key possession |
+| ROOT-004 | recovery signed by separately pinned recovery authority and successor proof | VERIFIED; update root pin and epoch atomically | recovery |
+| ROOT-005 | recovery authority missing or equal to current root | ABSTAIN; no state change | recovery trust anchor |
+| ROOT-006 | transition policy ID, prior root fingerprint, policy sequence, or next epoch does not match durable state | REJECTED; no state change | continuity |
+| ROOT-007 | replayed transition or stale root epoch | REJECTED; no state change | replay prevention |
+| ROOT-008 | duplicate JSON keys or malformed transition schema | ABSTAIN; no state change | transition parser |
+| ROOT-009 | root transition commit races with policy update or another transition | ABSTAIN; no state change from losing operation | atomic state |
+| ROOT-010 | successful transition | policy sequence and policy digest remain unchanged; root epoch increments exactly one | continuity |
+| ROOT-011 | legacy policy-state database is upgraded | preserve root fingerprint, policy sequence, and policy digest; initialize root epoch zero | migration |
+| ROOT-012 | no initialized policy state | ABSTAIN; no root transition | precondition |
+
+Recovery requires a separately provisioned recovery authority. The transition database does not itself establish the authority's identity or protect its private key. Local transition history is not tamper-proof against privileged database replacement or rollback.
