@@ -405,6 +405,19 @@ class ContractaV2ParserTests(unittest.TestCase):
         self.assertEqual(vectors["generator"], "xorshift32")
         self.assertEqual(vectors["seed"], 1831565813)
 
+        state = vectors["seed"]
+        def next_u32():
+            nonlocal state
+            state ^= (state << 13) & 0xffffffff
+            state ^= state >> 17
+            state ^= (state << 5) & 0xffffffff
+            state &= 0xffffffff
+            return state
+        generated_documents = [65537 + (next_u32() % 256) for _ in range(8)]
+        generated_signatures = [120 + (next_u32() % 17) for _ in range(12)]
+        self.assertEqual(vectors["document_lengths"], generated_documents)
+        self.assertEqual(vectors["signature_hex_lengths"], generated_signatures)
+
         for length in vectors["document_lengths"]:
             with self.subTest(document_length=length):
                 with self.assertRaises(ContractaV2Error) as ctx:
@@ -412,7 +425,9 @@ class ContractaV2ParserTests(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, "INPUT_LIMIT")
 
         marker = b"sig: ed25519:"
-        for length in vectors["signature_hex_lengths"]:
+        for length, expected_code in zip(
+            vectors["signature_hex_lengths"], vectors["signature_expected_codes"]
+        ):
             with self.subTest(signature_hex_length=length):
                 lines = self.source.splitlines()
                 index = next(i for i, line in enumerate(lines) if line.startswith(marker))
@@ -420,7 +435,7 @@ class ContractaV2ParserTests(unittest.TestCase):
                 mutated = b"\n".join(lines) + b"\n"
                 with self.assertRaises(ContractaV2Error) as ctx:
                     verify_signed_contract(mutated, self.manifest, self.pin)
-                self.assertEqual(ctx.exception.code, "TRAILER_ENCODING")
+                self.assertEqual(ctx.exception.code, expected_code)
 
 
 if __name__ == "__main__":
