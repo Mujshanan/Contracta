@@ -103,8 +103,15 @@ pub enum Verdict {
 // Kept separate from input errors: a valid request can evaluate to any verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EvidenceAssessment {
-    pub well_formed: bool,
-    pub in_envelope: bool,
+    well_formed: bool,
+    in_envelope: bool,
+}
+impl EvidenceAssessment {
+    /// Construct only after the verifier independently checks evidence structure
+    /// and envelope membership. Do not copy producer-supplied Boolean flags here.
+    pub fn from_independent_verification(well_formed: bool, in_envelope: bool) -> Self {
+        Self { well_formed, in_envelope }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
