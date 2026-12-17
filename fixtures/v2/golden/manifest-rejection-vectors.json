@@ -40,8 +40,8 @@
       "id": "key_like_text_inside_string",
       "operation": "replace",
       "from": "\"generator\":\"fixture_generator\"",
-      "to": "\"generator\":\"fixture_\\\"generator\\\":_generator\"",
-      "expected_code": "DIGEST_MISMATCH"
+      "to": "\"generator\":\"fixture_generator\",\"unexpected\":\"\\\"generator\\\":x\"",
+      "expected_code": "STATIC_VALIDATION"
     }
   ]
 }
