@@ -185,6 +185,65 @@ class ContractaV2ParserTests(unittest.TestCase):
                     parse_contract_body(mutated)
                 self.assertEqual(ctx.exception.code, expected)
 
+    def test_parser_attack_catalog_lexical_and_structure_vectors(self):
+        body = body_of(self.source)
+        vectors = [
+            ("AT-01 long_line", body.replace(
+                b"1 requirement: deterministic_evaluator mandatory: true",
+                b"1 note: " + b"x" * 390), "INPUT_LIMIT"),
+            ("AT-03 nested_clause", body.replace(
+                b"1 clause: pass_small verdict: PASS when: curr_norm <= 100",
+                b"1 clause: nested 1 clause: pass_small verdict: PASS when: curr_norm <= 100"),
+             "GRAMMAR"),
+            ("AT-06 homoglyph", body.replace(b"demo_contract", "demο_contract".encode()),
+             "LEXICAL_ASCII"),
+            ("AT-07 forbidden_tab", body.replace(b"demo_contract", b"demo\\tcontract"),
+             "LEXICAL_FORBIDDEN"),
+            ("AT-08 hidden_unicode", body.replace(b"demo_contract", b"demo\\xe2\\x80\\xaecontract"),
+             "LEXICAL_ASCII"),
+            ("AT-09 mixed_line_endings", body.replace(b"\\n", b"\\r\\n"),
+             "LINE_ENDING"),
+            ("AT-11 unicode_digits", body.replace(b"1 id:", "١ id:".encode()),
+             "LEXICAL_ASCII"),
+            ("AT-12 empty_section", body.replace(
+                b"1 max_steps: 1\\n-- end loop --",
+                b"-- end loop --"), "GRAMMAR_SECTION"),
+            ("AT-13 sixth_section", body.replace(
+                b"END CONTRACTA 2\\n", b"[extra]\\n1 x: y\\n-- end extra --\\nEND CONTRACTA 2\\n"),
+             "GRAMMAR_SECTION"),
+            ("AT-14 nul_control", body.replace(b"demo_contract", b"demo\\x00contract"),
+             "LEXICAL_FORBIDDEN"),
+            ("AT-16 oversized_document", b" " * 65537,
+             "INPUT_LIMIT"),
+        ]
+        for name, mutated, expected in vectors:
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    parse_contract_body(mutated)
+                self.assertEqual(ctx.exception.code, expected)
+
+    def test_signed_trailer_attack_vectors(self):
+        duplicate_trailer = self.source + b"hash: sha256:" + b"0" * 64 + b"\\n"
+        bad_digest = self.source.replace(
+            b"hash: sha256:5682", b"hash: md5:5682", 1)
+        bad_signature = self.source.replace(
+            b"sig: ed25519:", b"sig: ed25519:00", 1)
+        for name, mutated, expected in (
+            ("AT-04 content_after_end", duplicate_trailer, "TRAILER_SHAPE"),
+            ("AT-10 duplicate_trailer", duplicate_trailer, "TRAILER_SHAPE"),
+            ("AT-17 invalid_digest", bad_digest, "TRAILER_ENCODING"),
+            ("AT-18 invalid_signature_length", bad_signature, "TRAILER_ENCODING"),
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(mutated, self.manifest, self.pin)
+                self.assertEqual(ctx.exception.code, expected)
+
+    def test_api_boundary_rejects_non_bytes_source(self):
+        with self.assertRaises(ContractaV2Error) as ctx:
+            parse_contract_body("not bytes")  # type: ignore[arg-type]
+        self.assertEqual(ctx.exception.code, "INPUT_ENCODING")
+
     def test_incomplete_artifact_bundle_rejected(self):
         with self.assertRaises(ContractaV2Error):
             verify_signed_contract(self.source, self.manifest, self.pin,
