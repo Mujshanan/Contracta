@@ -1,0 +1,25 @@
+name: Contracta 1.10 Python kernel
+
+on:
+  push:
+    paths:
+      - "src/contracta/judgment_v110.py"
+      - "python/tests/test_judgment_v110.py"
+      - "docs/contracta-1.10/schemas/**"
+      - ".github/workflows/contracta-110-python.yml"
+  pull_request:
+    paths:
+      - "src/contracta/judgment_v110.py"
+      - "python/tests/test_judgment_v110.py"
+      - "docs/contracta-1.10/schemas/**"
+      - ".github/workflows/contracta-110-python.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m unittest discover -s python/tests -p "test_*.py" -v
