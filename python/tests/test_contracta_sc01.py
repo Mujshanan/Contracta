@@ -155,6 +155,8 @@ class SignedContractTests(unittest.TestCase):
         fingerprint = (root / "experiments/sc01/bar-step-check.fingerprint").read_text(encoding="utf-8").strip()
         result = verify_signed_contract(signed, fingerprint)
         self.assertEqual(result.digest, "sha256:a062344667947c414801ac69b833b482661de9c7aa2615a8e1a6bebbaf5d6aa4")
+        canonical = (root / "experiments/sc01/bar-step-check.canonical.json").read_bytes().rstrip(b"\\n")
+        self.assertEqual(canonical_ast_bytes(result.ast), canonical)
 
 
     def test_all_25_adversarial_contract_mutations_rejected(self):
