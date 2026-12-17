@@ -377,5 +377,23 @@ class ContractaV2ParserTests(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, vector["expected_code"])
 
 
+    def test_shared_manifest_rejection_vectors_match_rust_categories(self):
+        vectors = json.loads(read("manifest-rejection-vectors.json"))
+        self.assertEqual(vectors["profile"], "contracta.v2.manifest-rejection-vectors")
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                candidate = self.manifest.decode("ascii")
+                if vector["operation"] == "replace":
+                    self.assertIn(vector["from"], candidate)
+                    candidate = candidate.replace(vector["from"], vector["to"], 1)
+                elif vector["operation"] == "append":
+                    candidate += vector["to"]
+                else:
+                    self.fail(f"unsupported operation: {vector['operation']}")
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(self.source, candidate.encode("ascii"), self.pin)
+                self.assertEqual(ctx.exception.code, vector["expected_code"])
+
+
 if __name__ == "__main__":
     unittest.main()
