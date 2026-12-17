@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schema/1.10/evidence-envelope.schema.json",
+  "title": "Contracta 1.10 Primitive Evidence Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "language_version", "contract_revision", "contract_ast_digest", "payload"],
+  "properties": {
+    "profile": { "const": "contracta.evidence" },
+    "language_version": { "const": [1, 10] },
+    "contract_revision": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+    "contract_ast_digest": { "$ref": "#/$defs/sha256" },
+    "payload": { "type": "object", "minProperties": 0, "additionalProperties": { "$ref": "#/$defs/value" } }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "int": { "type": "string", "pattern": "^(0|-?[1-9][0-9]*)$" },
+    "value": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["type", "value"], "properties": { "type": { "const": "Int" }, "value": { "$ref": "#/$defs/int" } } },
+        { "type": "object", "additionalProperties": false, "required": ["type", "values"], "properties": {
+          "type": { "const": "Array<Int>" }, "values": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/int" } }
+        } }
+      ]
+    }
+  }
+}
