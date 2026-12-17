@@ -25,7 +25,7 @@ A finite numerical experiment is not a proof of a universal contraction claim. E
 
 ## Development status
 
-Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement. The Rust Core now has a compiling parser, static validator, and initial evaluator with passing CI tests; Lean and Python implementations are not yet available. The higher-level DSL syntax is also still evolving.
+Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement. The Rust Core has a compiling parser, static validator, and initial evaluator. A separate Python SC-01 reference now implements the five-section signed-contract parser, canonical AST digest, Ed25519 signing, and verification against an independently pinned fingerprint. This is not yet the complete Python Core evaluator. Lean proofs and the signed execution-chain protocol remain future milestones. The higher-level DSL syntax is also still evolving.
 
 See [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), the [error-handling contract](docs/error-handling.md), and the [fixed-point example](examples/fixed_point.contracta).
 
@@ -37,4 +37,4 @@ A first Rust crate is available at [rust/contracta-core](rust/contracta-core/). 
 - a fail-closed evaluator for all v1 predicate variants, strong-Kleene UNKNOWN handling, verdict aggregation, and trusted evidence preflight short-circuiting;
 - initial evaluator/error-handling tests and a GitHub Actions workflow for formatting and tests.
 
-Canonical hashing, cache/reuse decisions, structured JSONL audit output, Python bindings, and Lean proofs remain unimplemented. GitHub Actions run [#4](https://github.com/Mujshanan/Contracta/actions/runs/49983932946) passed: formatting verification, compilation, and all 9 tests (7 evaluator/error tests and 2 golden-vector tests). The workflow currently formats sources in its runner before checking formatting and testing; this does not automatically commit formatting changes back to the repository.
+The Rust Core still lacks canonical hashing, cache/reuse decisions, and structured JSONL audit output. Python SC-01 currently provides canonical hashing and signed-contract verification as a separate reference profile; it does not yet implement Core v1 evaluation, the hash-chained execution log, or Lean proofs. GitHub Actions run [#4](https://github.com/Mujshanan/Contracta/actions/runs/49983932946) passed: formatting verification, compilation, and all 9 tests (7 evaluator/error tests and 2 golden-vector tests). The workflow currently formats sources in its runner before checking formatting and testing; this does not automatically commit formatting changes back to the repository.
