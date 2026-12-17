@@ -34,13 +34,13 @@ No cryptographic bypass was observed in the inspected pin-comparison paths. The 
 
 ### F-AT32-03 — Nonce replay prevention is not durable or atomic
 
-**Severity: Mitigated by an experimental Rust ledger prototype; production gate remains open pending deployment review.**
+**Severity: Mitigated in the Rust service prototype; production gate remains open pending deployment review.**
 
 Source verification checks the externally configured `expected_nonce` and rejects values listed in `consumed_nonces`. It also rejects duplicate nonces within one verifier invocation. However, `consumed_nonces` is a caller-provided snapshot; verification does not atomically reserve or persist a nonce. The end-to-end tests pass an empty consumed-nonce collection. The same still-valid signed attestation can therefore be submitted again if the caller again supplies an empty/stale set and the run/contract bindings remain the same.
 
 The run/contract binding prevents simple cross-run substitution, but does not provide one-time-use semantics. A static expected nonce is not a substitute for durable consumption.
 
-**Remediation implemented:** Rust now provides a SQLite ledger with a unique `(source_id, nonce_hash)` key, `BEGIN IMMEDIATE` atomic batch insertion, WAL, `synchronous=FULL`, persistence across reopen, duplicate rejection, rollback on mixed batches, and concurrent-consumer tests. A new typed verifier entry point commits nonce consumption before issuing its capability. A lost response after commit intentionally consumes the nonce; callers must obtain a fresh challenge. The Python verifier still has caller-supplied replay state only. The Rust worker uses the persistent ledger. Production use remains gated on a dedicated service identity, protected local database path/backups, trusted challenge issuance, clock policy, and independent deployment review.
+**Remediation implemented:** Rust now provides a SQLite ledger with a unique `(source_id, nonce_hash)` key, `BEGIN IMMEDIATE` atomic batch insertion, WAL, `synchronous=FULL`, persistence across reopen, duplicate rejection, rollback on mixed batches, and concurrent-consumer tests. The Linux authenticated socket service now issues 256-bit random challenges, persists only challenge hashes, binds them to source IDs, enforces TTL and not-before checks, caps outstanding challenges at 32 per source, and consumes each challenge atomically with evidence verification before issuing a capability. Challenge issuance is disabled in stdin/stdout mode. A lost response after commit intentionally consumes the challenge; callers must obtain a fresh one. The Python verifier still has caller-supplied replay state only. Production use remains gated on a dedicated service identity, protected local database path/backups, trusted source-to-challenge delivery, clock policy, and independent deployment review.
 
 ### F-AT32-04 — Cross-language policy ambiguity found and fixed
 
@@ -72,9 +72,9 @@ The inspected implementations use different numeric domains and conversion APIs 
 ## Remediation added after initial review
 
 - Rust SQLite nonce ledger: atomic batch consume, source-scoped unique nonce hashes, durable persistence, rollback and concurrency tests.
-- Typed Rust source verifier: consumes nonce batch before returning a verifier-issued evidence capability.
+- Typed Rust source verifier: consumes an unexpired, source-bound, service-issued challenge batch before returning a verifier-issued evidence capability.
 - Rust worker: trust configuration is out-of-band; current time is OS-derived; contract/provenance checks and verdict recalculation occur in Rust.
-- Linux IPC: Unix-domain socket, kernel peer-UID allowlist, 16-request concurrency cap, 30-second read/write timeouts, and 8 MiB request limit.
+- Linux IPC: Unix-domain socket, kernel peer-UID allowlist, authenticated challenge issuance, 16-request concurrency cap, 30-second read/write timeouts, and 8 MiB request limit.
 - Test coverage includes ledger restart persistence, source scoping, atomic rollback, eight-way concurrent consume, hex-input limits, and kernel peer UID retrieval.
 
 These are implementation mitigations, not deployment sign-off. The Python verifier remains unsafe against hostile same-process code.
