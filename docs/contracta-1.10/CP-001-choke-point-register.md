@@ -70,3 +70,13 @@ Every progress percentage MUST distinguish:
 - Lean formal assurance.
 
 The overall project percentage MUST NOT average these phases in a way that hides a zero-progress critical phase.
+
+
+## 6. Systems-evidence gates (CT-01 / CT-02)
+
+| Gate | Required evidence | Current state |
+|---|---|---|
+| CT-01 | Independent Python/Lean 4 execution over byte-identical canonical AST and evidence; compare verdict, normalized cause, admission/bounds status and matched rule | PYTHON SEEDED ROBUSTNESS SUITE PRESENT; LEAN EXECUTABLE AND DIFFERENTIAL HARNESS NOT IMPLEMENTED; NOT RUN |
+| CT-02 | Semantic mutation changes H_ast; old signature, verdict and proof-artifact identity are rejected against the new digest | PYTHON TEST PRIMITIVES ADDED FOR SIGNATURE + VERDICT/PROOF-MANIFEST DIGEST REJECTION; THEOREM EXPORTER AND LEAN PROOF-ARTIFACT VERIFIER OPEN |
+
+CT-01 zero-mismatch claims MUST exclude skipped, unexecuted, timed-out or malformed oracle cases. CT-02 proof invalidation means stale artifact rejection by identity binding; it MUST NOT assume every old Lean proof term becomes syntactically untypeable.
