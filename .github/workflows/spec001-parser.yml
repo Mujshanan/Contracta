@@ -4,12 +4,14 @@ on:
     paths:
       - "src/contracta/spec001_trust.py"
       - "src/contracta/spec001_policy.py"
+      - "src/contracta/spec001_policy_store.py"
       - "src/contracta/spec001.py"
       - "src/contracta/spec001_crypto.py"
       - "pyproject.toml"
       - "python/tests/test_spec001.py"
       - "python/tests/fixtures/**"
       - "python/tests/test_spec001_policy.py"
+      - "python/tests/test_spec001_policy_store.py"
       - "specs/**"
       - ".github/workflows/spec001-parser.yml"
   push:
@@ -38,4 +40,4 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest
       - run: python -m pip install -e .
-      - run: PYTHONPATH=src pytest -q python/tests/test_spec001.py python/tests/test_spec001_policy.py
+      - run: PYTHONPATH=src pytest -q python/tests/test_spec001.py python/tests/test_spec001_policy.py python/tests/test_spec001_policy_store.py
