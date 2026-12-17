@@ -36,6 +36,28 @@ class SQLitePolicyStateStore:
     )
     """
 
+    _ROOT_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS policy_root_state (
+        policy_id TEXT PRIMARY KEY,
+        root_epoch INTEGER NOT NULL CHECK(root_epoch >= 0),
+        last_transition_digest TEXT,
+        FOREIGN KEY(policy_id) REFERENCES policy_state(policy_id)
+    )
+    """
+    _HISTORY_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS policy_root_history (
+        policy_id TEXT NOT NULL,
+        root_epoch INTEGER NOT NULL CHECK(root_epoch >= 1),
+        previous_root_fingerprint_sha256 TEXT NOT NULL,
+        next_root_fingerprint_sha256 TEXT NOT NULL,
+        policy_sequence INTEGER NOT NULL CHECK(policy_sequence >= 1),
+        mode TEXT NOT NULL CHECK(mode IN ('ROTATE', 'RECOVER')),
+        transition_digest_sha256 TEXT NOT NULL,
+        PRIMARY KEY(policy_id, root_epoch),
+        FOREIGN KEY(policy_id) REFERENCES policy_state(policy_id)
+    )
+    """
+
     def __init__(self, database_path: str | os.PathLike[str]) -> None:
         raw = os.fspath(database_path)
         if type(raw) is not str or not raw or raw == ":memory:":
@@ -45,7 +67,14 @@ class SQLitePolicyStateStore:
         try:
             with closing(self._connect()) as connection:
                 connection.execute(self._SCHEMA)
+                connection.execute(self._ROOT_SCHEMA)
+                connection.execute(self._HISTORY_SCHEMA)
                 self._check_schema(connection)
+                connection.execute(
+                    """INSERT OR IGNORE INTO policy_root_state
+                       (policy_id, root_epoch, last_transition_digest)
+                       SELECT policy_id, 0, NULL FROM policy_state"""
+                )
                 connection.execute("PRAGMA wal_checkpoint(FULL)")
             if os.name == "posix":
                 os.chmod(self.path, 0o600)
@@ -76,6 +105,26 @@ class SQLitePolicyStateStore:
         integrity = connection.execute("PRAGMA quick_check").fetchone()
         if integrity != ("ok",):
             raise PolicyStateError("policy state database integrity check failed")
+        root_columns = connection.execute("PRAGMA table_info(policy_root_state)").fetchall()
+        observed_root = [(row[1], row[2].upper(), row[5]) for row in root_columns]
+        if observed_root != [
+            ("policy_id", "TEXT", 1),
+            ("root_epoch", "INTEGER", 0),
+            ("last_transition_digest", "TEXT", 0),
+        ]:
+            raise PolicyStateError("policy root state schema mismatch")
+        history_columns = connection.execute("PRAGMA table_info(policy_root_history)").fetchall()
+        observed_history = [(row[1], row[2].upper(), row[5]) for row in history_columns]
+        if observed_history != [
+            ("policy_id", "TEXT", 1),
+            ("root_epoch", "INTEGER", 2),
+            ("previous_root_fingerprint_sha256", "TEXT", 0),
+            ("next_root_fingerprint_sha256", "TEXT", 0),
+            ("policy_sequence", "INTEGER", 0),
+            ("mode", "TEXT", 0),
+            ("transition_digest_sha256", "TEXT", 0),
+        ]:
+            raise PolicyStateError("policy root history schema mismatch")
 
     @staticmethod
     def _valid_digest(value: object) -> bool:
@@ -137,6 +186,12 @@ class SQLitePolicyStateStore:
                         (policy_id, root_fingerprint_sha256,
                          accepted_sequence, policy_digest_sha256),
                     )
+                    connection.execute(
+                        """INSERT INTO policy_root_state
+                           (policy_id, root_epoch, last_transition_digest)
+                           VALUES (?, 0, NULL)""",
+                        (policy_id,),
+                    )
                 else:
                     if row is None:
                         connection.execute("ROLLBACK")
@@ -191,3 +246,125 @@ class SQLitePolicyStateStore:
         ):
             raise PolicyStateError("stored policy state violates schema invariants")
         return root_fingerprint, sequence, digest
+
+
+    def read_root_state(self, policy_id: str) -> tuple[int, str | None] | None:
+        """Return monotonic root epoch and last transition digest."""
+        if not self._valid_policy_id(policy_id):
+            raise ValueError("invalid policy identifier")
+        try:
+            with closing(self._connect()) as connection:
+                self._check_schema(connection)
+                row = connection.execute(
+                    """SELECT root_epoch, last_transition_digest
+                       FROM policy_root_state WHERE policy_id = ?""",
+                    (policy_id,),
+                ).fetchone()
+        except sqlite3.Error as exc:
+            raise PolicyStateError("cannot read policy root state") from exc
+        if row is None:
+            return None
+        epoch, digest = row
+        if type(epoch) is not int or epoch < 0:
+            raise PolicyStateError("invalid stored root epoch")
+        if digest is not None and not self._valid_digest(digest):
+            raise PolicyStateError("invalid stored root transition digest")
+        return epoch, digest
+
+    def commit_root_transition(
+        self,
+        *,
+        policy_id: str,
+        expected_sequence: int,
+        expected_root_fingerprint: str,
+        expected_root_epoch: int,
+        next_root_fingerprint: str,
+        next_root_epoch: int,
+        transition_digest: str,
+        mode: str,
+    ) -> bool:
+        """Atomically append a verified transition without changing policy sequence."""
+        if (
+            not self._valid_policy_id(policy_id)
+            or type(expected_sequence) is not int or expected_sequence < 1
+            or type(expected_root_epoch) is not int or expected_root_epoch < 0
+            or type(next_root_epoch) is not int or next_root_epoch != expected_root_epoch + 1
+            or not self._valid_digest(expected_root_fingerprint)
+            or not self._valid_digest(next_root_fingerprint)
+            or expected_root_fingerprint == next_root_fingerprint
+            or not self._valid_digest(transition_digest)
+            or mode not in ("ROTATE", "RECOVER")
+        ):
+            return False
+        try:
+            with closing(self._connect()) as connection:
+                self._check_schema(connection)
+                connection.execute("BEGIN IMMEDIATE")
+                state = connection.execute(
+                    """SELECT root_fingerprint_sha256, sequence
+                       FROM policy_state WHERE policy_id = ?""",
+                    (policy_id,),
+                ).fetchone()
+                root_state = connection.execute(
+                    """SELECT root_epoch FROM policy_root_state
+                       WHERE policy_id = ?""",
+                    (policy_id,),
+                ).fetchone()
+                if (
+                    state is None or root_state is None
+                    or state[0] != expected_root_fingerprint
+                    or state[1] != expected_sequence
+                    or root_state[0] != expected_root_epoch
+                ):
+                    connection.execute("ROLLBACK")
+                    return False
+                connection.execute(
+                    """INSERT INTO policy_root_history
+                       (policy_id, root_epoch, previous_root_fingerprint_sha256,
+                        next_root_fingerprint_sha256, policy_sequence, mode,
+                        transition_digest_sha256)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (policy_id, next_root_epoch, expected_root_fingerprint,
+                     next_root_fingerprint, expected_sequence, mode,
+                     transition_digest),
+                )
+                changed_policy = connection.execute(
+                    """UPDATE policy_state SET root_fingerprint_sha256 = ?
+                       WHERE policy_id = ? AND root_fingerprint_sha256 = ?
+                         AND sequence = ?""",
+                    (next_root_fingerprint, policy_id,
+                     expected_root_fingerprint, expected_sequence),
+                ).rowcount
+                changed_root = connection.execute(
+                    """UPDATE policy_root_state
+                       SET root_epoch = ?, last_transition_digest = ?
+                       WHERE policy_id = ? AND root_epoch = ?""",
+                    (next_root_epoch, transition_digest, policy_id,
+                     expected_root_epoch),
+                ).rowcount
+                if changed_policy != 1 or changed_root != 1:
+                    connection.execute("ROLLBACK")
+                    return False
+                connection.execute("COMMIT")
+                return True
+        except sqlite3.Error as exc:
+            raise PolicyStateError("atomic root transition commit failed") from exc
+
+    def read_root_history(self, policy_id: str) -> tuple[tuple[object, ...], ...]:
+        """Return the append-only transition history in epoch order."""
+        if not self._valid_policy_id(policy_id):
+            raise ValueError("invalid policy identifier")
+        try:
+            with closing(self._connect()) as connection:
+                self._check_schema(connection)
+                rows = connection.execute(
+                    """SELECT root_epoch, previous_root_fingerprint_sha256,
+                              next_root_fingerprint_sha256, policy_sequence,
+                              mode, transition_digest_sha256
+                       FROM policy_root_history WHERE policy_id = ?
+                       ORDER BY root_epoch""",
+                    (policy_id,),
+                ).fetchall()
+        except sqlite3.Error as exc:
+            raise PolicyStateError("cannot read policy root history") from exc
+        return tuple(tuple(row) for row in rows)
