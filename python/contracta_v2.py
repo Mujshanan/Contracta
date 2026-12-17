@@ -19,11 +19,11 @@ CORE_DOMAIN = b"contracta.v2.core.v1:"
 MANIFEST_DOMAIN = b"contracta.v2.manifest.v1:"
 CONTRACT_DOMAIN = b"contracta.v2.contract.v1:"
 SIGNATURE_DOMAIN = b"contracta.v2.signature.v1:"
-IDENT = re.compile(r"[a-z][a-z0-9_]{0,63}\\Z")
-UINT = re.compile(r"(?:0|[1-9][0-9]*)\\Z")
-DIGEST = re.compile(r"sha256:[0-9a-f]{64}\\Z")
-HEX_SIG = re.compile(r"[0-9a-f]{128}\\Z")
-HEX_KEY = re.compile(r"[0-9a-f]{64}\\Z")
+IDENT = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+UINT = re.compile(r"(?:0|[1-9][0-9]*)\Z")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
+HEX_SIG = re.compile(r"[0-9a-f]{128}\Z")
+HEX_KEY = re.compile(r"[0-9a-f]{64}\Z")
 MANIFEST_KEYS = {
     "contract_core_digest", "proof_artifact_digest", "reference_data_digest",
     "exam_spec_digest", "mandatory_profile_digest", "generator", "generator_version",
@@ -64,11 +64,11 @@ def check_document(raw: bytes, signed: bool) -> list[str]:
         text = raw.decode("ascii")
     except UnicodeDecodeError:
         reject("LEXICAL_ASCII", "source must contain ASCII bytes only")
-    if b"\\r" in raw:
+    if b"\r" in raw:
         reject("LINE_ENDING", "only LF line endings are permitted")
-    if not raw.endswith(b"\\n"):
+    if not raw.endswith(b"\n"):
         reject("GRAMMAR", "document must end with one LF")
-    lines = text[:-1].split("\\n")
+    lines = text[:-1].split("\n")
     if not lines or any(not line for line in lines):
         reject("GRAMMAR", "blank lines are forbidden")
     for i, line in enumerate(lines, 1):
@@ -187,7 +187,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
     ev_re = re.compile(
         r"field: ([a-z][a-z0-9_]{0,63}) type: nat unit: ([a-z][a-z0-9_]{0,63}) "
         r"lower: (0|[1-9][0-9]*) upper: (0|[1-9][0-9]*) "
-        r"source: ([a-z][a-z0-9_]{0,63}) freshness_ms: (0|[1-9][0-9]*) uncertainty: exact\\Z"
+        r"source: ([a-z][a-z0-9_]{0,63}) freshness_ms: (0|[1-9][0-9]*) uncertainty: exact\Z"
     )
     for line in evs:
         m = ev_re.fullmatch(line)
@@ -207,7 +207,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
     rules, clause_ids, default = [], set(), False
     rule_re = re.compile(
         r"clause: ([a-z][a-z0-9_]{0,63}) verdict: (PASS|FAIL) when: "
-        r"([a-z][a-z0-9_]{0,63}) (<=|>=|==|<|>) (0|[1-9][0-9]*)\\Z"
+        r"([a-z][a-z0-9_]{0,63}) (<=|>=|==|<|>) (0|[1-9][0-9]*)\Z"
     )
     for i, line in enumerate(rls):
         if line == "clause: default verdict: ABSTAIN when: default":
@@ -238,7 +238,7 @@ def parse_contract_body(body: bytes) -> dict[str, Any]:
 
     guarantees, req_ids = [], set()
     for line in gs:
-        m = re.fullmatch(r"requirement: ([a-z][a-z0-9_]{0,63}) mandatory: (true|false)\\Z", line)
+        m = re.fullmatch(r"requirement: ([a-z][a-z0-9_]{0,63}) mandatory: (true|false)\Z", line)
         if m:
             req, mandatory = m.groups()
             if req in req_ids:
@@ -320,10 +320,10 @@ def verify_signed_contract(
 ) -> VerifiedContract:
     """Verify source, manifest, optional artifact bytes, trust pin, and signature."""
     lines = check_document(source, signed=True)
-    if not isinstance(trusted_fingerprint, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}\\Z", trusted_fingerprint):
+    if not isinstance(trusted_fingerprint, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}\Z", trusted_fingerprint):
         reject("FINGERPRINT_MISMATCH", "independently provisioned SHA-256 trust pin required")
     body_lines = lines[:-4]
-    ast = parse_contract_body(("\\n".join(body_lines) + "\\n").encode("ascii"))
+    ast = parse_contract_body(("\n".join(body_lines) + "\n").encode("ascii"))
     manifest = parse_manifest(manifest_bytes)
     actual_manifest = manifest_digest(manifest_bytes)
     if ast["identity"]["examination_manifest_digest"] != actual_manifest:
@@ -352,7 +352,7 @@ def verify_signed_contract(
     if sig["fingerprint"] != fingerprint or trusted_fingerprint.removeprefix("sha256:") != fingerprint:
         reject("FINGERPRINT_MISMATCH", "public key does not match embedded and external fingerprints")
     message = (SIGNATURE_DOMAIN + actual_contract.removeprefix("sha256:").encode("ascii")
-               + b"\\n" + ast["identity"]["signer_id"].encode("ascii"))
+               + b"\n" + ast["identity"]["signer_id"].encode("ascii"))
     try:
         Ed25519PublicKey.from_public_bytes(public_key).verify(bytes.fromhex(sig["signature"]), message)
     except (InvalidSignature, ValueError):
