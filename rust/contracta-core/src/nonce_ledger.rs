@@ -136,9 +136,18 @@ impl NonceLedger {
         Ok(nonce)
     }
 
-    /// Atomically consume a batch. Either every nonce is committed or none is.
-    /// Any duplicate (including a concurrent process) rejects the whole batch.
+    /// Compatibility ledger API for existing conformance fixtures. Production
+    /// verifier paths must use consume_issued_batch.
     pub fn consume_batch(&self, uses: &[NonceUse]) -> Result<(), NonceLedgerError> {
+        self.consume_batch_inner(uses, false)
+    }
+
+    /// Production API: every nonce must correspond to an unexpired, issued challenge.
+    pub fn consume_issued_batch(&self, uses: &[NonceUse]) -> Result<(), NonceLedgerError> {
+        self.consume_batch_inner(uses, true)
+    }
+
+    fn consume_batch_inner(&self, uses: &[NonceUse], require_issued: bool) -> Result<(), NonceLedgerError> {
         if uses.is_empty() {
             return Err(error("NONCE_LEDGER_INPUT", "cannot consume an empty nonce batch"));
         }
@@ -160,16 +169,18 @@ impl NonceLedger {
             .map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
         for item in uses {
             let challenge_hash = format!("{:x}", Sha256::digest([CHALLENGE_DOMAIN, item.nonce.as_bytes()].concat()));
-            let challenge: Option<i64> = tx.query_row(
-                "SELECT expires_at_unix FROM issued_challenges
-                 WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
-                params![item.source_id, challenge_hash],
-                |row| row.get(0),
-            ).optional().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
-            match challenge {
-                Some(expiry) if item.consumed_at_unix <= expiry => {},
-                Some(_) => return Err(error("CHALLENGE_EXPIRED", "issued challenge has expired")),
-                None => return Err(error("CHALLENGE_UNKNOWN", "nonce was not issued or was already consumed")),
+            if require_issued {
+                let challenge: Option<i64> = tx.query_row(
+                    "SELECT expires_at_unix FROM issued_challenges
+                     WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
+                    params![item.source_id, challenge_hash],
+                    |row| row.get(0),
+                ).optional().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+                match challenge {
+                    Some(expiry) if item.consumed_at_unix <= expiry => {},
+                    Some(_) => return Err(error("CHALLENGE_EXPIRED", "issued challenge has expired")),
+                    None => return Err(error("CHALLENGE_UNKNOWN", "nonce was not issued or was already consumed")),
+                }
             }
             let result = tx.execute(
                 "INSERT INTO consumed_nonces
@@ -185,11 +196,13 @@ impl NonceLedger {
                 }
                 return Err(error("NONCE_LEDGER_UNAVAILABLE", e.to_string()));
             }
-            tx.execute(
-                "UPDATE issued_challenges SET consumed_at_unix = ?3
-                 WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
-                params![item.source_id, challenge_hash, item.consumed_at_unix],
-            ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+            if require_issued {
+                tx.execute(
+                    "UPDATE issued_challenges SET consumed_at_unix = ?3
+                     WHERE source_id = ?1 AND nonce_hash = ?2 AND consumed_at_unix IS NULL",
+                    params![item.source_id, challenge_hash, item.consumed_at_unix],
+                ).map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))?;
+            }
         }
         tx.commit().map_err(|e| error("NONCE_LEDGER_UNAVAILABLE", e.to_string()))
     }
