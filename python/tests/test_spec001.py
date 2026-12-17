@@ -232,3 +232,31 @@ def test_signature_verifier_rejects_invalid_parse_result():
     result = parse_contract(source)
     assert not result.ok
     assert not verify_trailer_signature(result)
+
+
+def test_signature_is_bound_to_public_key_identity():
+    source = signed_document()
+    original = parse_contract(source)
+    assert original.ok and verify_trailer_signature(original)
+
+    replacement_private = Ed25519PrivateKey.from_private_bytes(bytes(reversed(range(32))))
+    replacement_public = replacement_private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    replacement_fingerprint = hashlib.sha256(replacement_public).hexdigest()
+    changed = re.sub(
+        r"(¶0\.3 pub := ed25519:)[0-9a-fA-F]{64}",
+        lambda match: match.group(1) + replacement_public.hex(),
+        source,
+        count=1,
+    )
+    changed = re.sub(
+        r"(¶0\.4 key := sha256:)[0-9a-fA-F]{64}",
+        lambda match: match.group(1) + replacement_fingerprint,
+        changed,
+        count=1,
+    )
+    changed = with_valid_trailer_hash(changed)
+    parsed_changed = parse_contract(changed)
+    assert parsed_changed.ok
+    assert not verify_trailer_signature(parsed_changed)
