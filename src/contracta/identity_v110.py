@@ -10,6 +10,7 @@ import hashlib
 import re
 import struct
 from typing import Any, Mapping
+from cryptography.hazmat.primitives import serialization
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -32,9 +33,9 @@ def _quote(value: str) -> bytes:
         if ch == '"':
             out.extend(b'\\"')
         elif ch == "\\\\":
-            out.extend(b"\\\\\\\\")
+            out.extend(b"\\\\")
         elif cp <= 0x1F:
-            out.extend(f"\\\\u00{cp:02x}".encode("ascii"))
+            out.extend(f"\\u00{cp:02x}".encode("ascii"))
         else:
             out.extend(ch.encode("utf-8"))
     out.extend(b'"')
@@ -122,8 +123,9 @@ def sign_contract(
         signer_id, tuple(ast["language_version"]), tuple(ast["formatter_version"]),
         int(ast["contract_revision"]), h_source, h_ast,
     )
-    public_raw = private_key.public_key().public_bytes_raw()
+    public_raw = private_key.public_key().public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
     return {
+        "signer_id": signer_id,
         "hash_source": h_source.hex(),
         "hash_ast": h_ast.hex(),
         "key": key_fingerprint(public_raw).hex(),
@@ -152,12 +154,12 @@ def verify_contract_signature(
         if signature["hash_source"] != h_source.hex() or signature["hash_ast"] != h_ast.hex():
             return False
         message = signature_message(
-            "contracta-test-signer", tuple(ast["language_version"]),
+            signature["signer_id"], tuple(ast["language_version"]),
             tuple(ast["formatter_version"]), int(ast["contract_revision"]), h_source, h_ast,
         )
         Ed25519PublicKey.from_public_bytes(public_raw).verify(sig, message)
         return True
-    except (KeyError, ValueError, InvalidSignature, ContractaError):
+    except (KeyError, TypeError, ValueError, InvalidSignature, ContractaError):
         return False
 
 
