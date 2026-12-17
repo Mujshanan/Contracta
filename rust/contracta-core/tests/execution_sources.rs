@@ -17,9 +17,9 @@ fn verify(x:&Value,a:&Value,p:&Value,now:i64,consumed:&[String])->Result<Value,c
  use std::time::{SystemTime,UNIX_EPOCH};
  let x=f();let path=std::env::temp_dir().join(format!("contracta-source-e2e-{}-{}.sqlite",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
  let ledger=NonceLedger::open(&path).unwrap();
- let args_log=[enc(&x["valid_record"]),b"\\n".to_vec()].concat();let auth=enc(&x["valid_authorization"]);let cp=enc(&x["valid_checkpoint"]);let att=vec![enc(&x["valid_attestation"])];
+ let args_log=[enc(&x["valid_record"]),b"\n".to_vec()].concat();let auth=enc(&x["valid_authorization"]);let cp=enc(&x["valid_checkpoint"]);let att=vec![enc(&x["valid_attestation"])];
  let verify=||verify_execution_provenance_with_sources_typed_and_ledger(&args_log,&auth,&cp,&att,x["trusted_authorizer_fingerprint"].as_str().unwrap(),x["trusted_checkpoint_fingerprint"].as_str().unwrap(),&["contracta.v2.evaluator.v1"],&x["trusted_source_policies"],x["now_unix"].as_i64().unwrap(),&ledger);
- assert!(verify().is_ok());assert_eq!(ledger.consumed_count().unwrap(),1);
+ let first=verify();assert!(first.is_ok(), "first verification failed: {:?}", first.err());assert_eq!(ledger.consumed_count().unwrap(),1);
  let err=verify().unwrap_err();assert_eq!(err.code,"SOURCE_REPLAY");
  drop(ledger);let _=std::fs::remove_file(path);
 }
