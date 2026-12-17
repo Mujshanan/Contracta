@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracta.dev/schema/v1/evidence.schema.json",
+  "title": "Contracta Core Evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["well_formed", "in_envelope", "upstream_hashes", "payload_digest"],
+  "properties": {
+    "well_formed": { "type": "boolean" },
+    "in_envelope": { "type": "boolean" },
+    "upstream_hashes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/digest" },
+      "maxItems": 4096
+    },
+    "payload_digest": { "$ref": "#/$defs/digest" }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}
