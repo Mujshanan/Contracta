@@ -20,7 +20,7 @@ def read(name: str) -> bytes:
 def body_of(source: bytes) -> bytes:
     lines = source.splitlines()
     end = lines.index(b"END CONTRACTA 2")
-    return b"\\n".join(lines[:end + 1]) + b"\\n"
+    return b"\n".join(lines[:end + 1]) + b"\n"
 
 
 class ContractaV2ParserTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class ContractaV2ParserTests(unittest.TestCase):
     def test_duplicate_field_rejected(self):
         body = body_of(self.source)
         line = b"1 field: curr_norm type: nat unit: count lower: 0 upper: 1000000 source: solver freshness_ms: 1000 uncertainty: exact"
-        bad = body.replace(line, line + b"\\n2 " + line[2:])
+        bad = body.replace(line, line + b"\n2 " + line[2:])
         with self.assertRaises(ContractaV2Error):
             parse_contract_body(bad)
 
@@ -79,11 +79,11 @@ class ContractaV2ParserTests(unittest.TestCase):
 
     def test_missing_or_nonfinal_default_rejected(self):
         body = body_of(self.source)
-        missing = body.replace(b"2 clause: default verdict: ABSTAIN when: default\\n", b"")
+        missing = body.replace(b"2 clause: default verdict: ABSTAIN when: default\n", b"")
         nonfinal = body.replace(
-            b"1 clause: pass_small verdict: PASS when: curr_norm <= 100\\n"
+            b"1 clause: pass_small verdict: PASS when: curr_norm <= 100\n"
             b"2 clause: default verdict: ABSTAIN when: default",
-            b"1 clause: default verdict: ABSTAIN when: default\\n"
+            b"1 clause: default verdict: ABSTAIN when: default\n"
             b"2 clause: pass_small verdict: PASS when: curr_norm <= 100")
         for bad in (missing, nonfinal):
             with self.assertRaises(ContractaV2Error):
@@ -93,9 +93,9 @@ class ContractaV2ParserTests(unittest.TestCase):
         body = body_of(self.source)
         candidates = (
             body.replace(b"demo_contract", "demο_contract".encode()),
-            body.replace(b"demo_contract", b"demo_\\xe2\\x80\\xaecontract"),
-            body.replace(b"\\n", b"\\r\\n"),
-            body.replace(b"[evidence]\\n", b"[evidence]\\n\\n"),
+            body.replace(b"demo_contract", b"demo_\xe2\x80\xaecontract"),
+            body.replace(b"\n", b"\r\n"),
+            body.replace(b"[evidence]\n", b"[evidence]\n\n"),
             b" " * 65537,
         )
         for bad in candidates:
@@ -106,13 +106,13 @@ class ContractaV2ParserTests(unittest.TestCase):
     def test_note_is_excluded_from_semantic_ast(self):
         body = body_of(self.source)
         with_note = body.replace(b"-- end guarantees --",
-                                  b"2 note: reviewed by independent engineer\\n-- end guarantees --")
+                                  b"2 note: reviewed by independent engineer\n-- end guarantees --")
         self.assertEqual(canonical_ast_bytes(parse_contract_body(body)),
                          canonical_ast_bytes(parse_contract_body(with_note)))
 
     def test_manifest_duplicate_noncanonical_and_schema_rejected(self):
         bad_manifests = (b'{"generator":"a","generator":"b"}',
-                         b'{ "not": "canonical" }', self.manifest + b"\\n")
+                         b'{ "not": "canonical" }', self.manifest + b"\n")
         for bad in bad_manifests:
             with self.assertRaises(ContractaV2Error):
                 verify_signed_contract(self.source, bad, self.pin)
