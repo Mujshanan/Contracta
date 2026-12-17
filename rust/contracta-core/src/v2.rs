@@ -123,11 +123,14 @@ pub fn parse_contract_body(raw:&[u8])->Result<Value,V2Error>{
         let (verdict,cond)=rest.split_once(" when: ").ok_or_else(||V2Error::new("GRAMMAR_RULE","invalid ordinary rule"))?;
         if !ident(cid)||cid=="default"||!clause_ids.insert(cid.to_string()){return err("GRAMMAR_DUPLICATE",format!("reserved or duplicate rule id {cid}"));}
         if !matches!(verdict,"PASS"|"FAIL"){return err("GRAMMAR_RULE","invalid ordinary verdict");}
-        let mut found=None;
-        for op in ["<=",">=","==","<",">"]{if let Some((f,v))=cond.split_once(op){found=Some((f,op,v));break;}}
-        let (field,op,value)=found.ok_or_else(||V2Error::new("GRAMMAR_RULE","invalid ordinary condition"))?;
-        let field=field.trim();
-        let value=value.trim();
+        let tokens:Vec<&str>=cond.split(' ').collect();
+        if tokens.len()!=3 || tokens.iter().any(|x|x.is_empty()) {
+            return err("GRAMMAR_RULE","invalid ordinary condition");
+        }
+        let (field,op,value)=(tokens[0],tokens[1],tokens[2]);
+        if !matches!(op,"<="|">="|"=="|"<"|">") {
+            return err("GRAMMAR_RULE","unsupported comparison operator");
+        }
         if !ident(field)||!fields.contains(field){return err("STATIC_VALIDATION",format!("undeclared evidence field {field}"));}
         let value=uint(value,"rule value",false)?;
         rules.push(json!({"clause_id":cid,"verdict":verdict,"condition":{"kind":"compare","field_id":field,"operator":op,"value":value}}));
