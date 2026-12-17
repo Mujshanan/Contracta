@@ -191,6 +191,9 @@ class ContractaV2ParserTests(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, expected)
 
     def test_parser_attack_catalog_lexical_and_structure_vectors(self):
+        catalog = json.loads((ROOT / "fixtures" / "v2" / "parser-attack-catalog.json").read_bytes())
+        nested_clause = next(case for case in catalog["permanent_cases"] if case["id"] == "AT-03")
+        self.assertEqual(nested_clause["expected"], "GRAMMAR_RULE")
         body = body_of(self.source)
         vectors = [
             ("AT-01 long_line", body.replace(
