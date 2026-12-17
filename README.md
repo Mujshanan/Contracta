@@ -27,7 +27,7 @@ A finite numerical experiment is not a proof of a universal contraction claim. E
 
 Pre-alpha. Core v1 schemas and semantics are a draft for cross-language implementation agreement; they are not yet backed by complete Rust, Lean, or Python evaluators. The higher-level DSL syntax is also still evolving.
 
-See [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), and the [fixed-point example](examples/fixed_point.contracta).
+See [language design](docs/language-design.md), [semantics](docs/semantics.md), [verification obligations](docs/verification-obligations.md), the [error-handling contract](docs/error-handling.md), and the [fixed-point example](examples/fixed_point.contracta).
 
 ## Rust Core status
 
