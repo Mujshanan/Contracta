@@ -10,6 +10,8 @@ on:
     branches: ['**']
     paths:
       - "src/contracta/spec001.py"
+      - "src/contracta/spec001_crypto.py"
+      - "pyproject.toml"
       - "python/tests/test_spec001.py"
       - "specs/**"
       - ".github/workflows/spec001-parser.yml"
