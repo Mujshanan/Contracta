@@ -118,5 +118,11 @@ def test_canonical_policy_sorts_key_entries_and_rejects_boolean_sequence():
 
 
 def test_unauthenticated_policy_cannot_authorize_a_contract_signer():
-    result = verify(envelope())
-    assert evaluate_authenticated_signer_trust(None, result, "contract.verify") is TrustVerdict.ABSTAIN
+    verdict = evaluate_authenticated_signer_trust(
+        None,
+        envelope(),
+        pinned_root_public_key_hex=ROOT_PUBLIC,
+        highest_accepted_sequence=None,
+        required_scope="contract.verify",
+    )
+    assert verdict is TrustVerdict.ABSTAIN
