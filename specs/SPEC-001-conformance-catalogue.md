@@ -80,3 +80,19 @@ The policy authentication reference implementation verifies signatures and compa
 
 | TRUST-011 | caller-constructed PolicyVerification supplied instead of signed envelope bytes | ABSTAIN | authenticated trust boundary |
 | TRUST-012 | sequence persistence callback missing, false, or raises | ABSTAIN; do not authorize | authenticated trust boundary |
+
+
+## Durable policy-state adapter catalogue
+
+| ID | Condition | Required result | Layer |
+|---|---|---|---|
+| STORE-001 | first install with no existing policy state | persist sequence and policy/root/digest binding | SQLite adapter |
+| STORE-002 | process/store reopened after successful commit | previously committed sequence and digest remain readable | durability |
+| STORE-003 | stale expected sequence | compare-and-set returns false; state unchanged | concurrency |
+| STORE-004 | two writers race from the same expected sequence | exactly one update succeeds | concurrency |
+| STORE-005 | root fingerprint changes for an existing policy ID | reject; do not reset sequence | root binding |
+| STORE-006 | malformed/corrupt database | raise storage error; authorization boundary ABSTAINS | fail-closed storage |
+| STORE-007 | invalid sequence, policy ID, or digest | reject without mutation | input validation |
+| STORE-008 | in-memory SQLite database requested | reject; persistent filesystem path required | durability |
+
+The SQLite adapter uses WAL, synchronous=FULL, and an immediate write transaction. These settings provide transactional local persistence under the filesystem and SQLite durability assumptions. They do not prevent an attacker with sufficient filesystem/backup privileges from replacing or restoring the database. Strong rollback resistance requires protected or externally anchored monotonic state. Root rotation/recovery is deliberately not automated; changing a pinned root requires a separately reviewed migration.
