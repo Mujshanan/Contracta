@@ -10,7 +10,7 @@ fn contract(pred: serde_json::Value, on_fail: Option<&str>) -> Vec<u8> {
 #[test]
 fn true_predicate_passes() {
     let c = parse_contract(&contract(json!({"kind":"true_pred"}), None)).unwrap();
-    let out = evaluate(&c, EvidenceAssessment { well_formed:true, in_envelope:true }).unwrap();
+    let out = evaluate(&c, EvidenceAssessment::from_independent_verification(true, true)).unwrap();
     assert_eq!(out.verdict, Verdict::Pass);
     assert!(!out.short_circuited);
 }
@@ -18,7 +18,7 @@ fn true_predicate_passes() {
 #[test]
 fn false_predicate_cannot_pass() {
     let c = parse_contract(&contract(json!({"kind":"within_envelope","actual":11,"low":0,"high":10}), Some("FAIL"))).unwrap();
-    let out = evaluate(&c, EvidenceAssessment { well_formed:true, in_envelope:true }).unwrap();
+    let out = evaluate(&c, EvidenceAssessment::from_independent_verification(true, true)).unwrap();
     assert_eq!(out.verdict, Verdict::Fail);
     assert_eq!(out.rule_outcomes[0].predicate, PredicateResult::False);
 }
@@ -26,12 +26,12 @@ fn false_predicate_cannot_pass() {
 #[test]
 fn trusted_preflight_short_circuits_before_rules() {
     let c = parse_contract(&contract(json!({"kind":"true_pred"}), None)).unwrap();
-    let invalid = evaluate(&c, EvidenceAssessment { well_formed:false, in_envelope:true }).unwrap();
+    let invalid = evaluate(&c, EvidenceAssessment::from_independent_verification(false, true)).unwrap();
     assert_eq!(invalid.verdict, Verdict::InvalidEvidence);
     assert!(invalid.short_circuited);
     assert!(invalid.rule_outcomes.is_empty());
 
-    let outside = evaluate(&c, EvidenceAssessment { well_formed:true, in_envelope:false }).unwrap();
+    let outside = evaluate(&c, EvidenceAssessment::from_independent_verification(true, false)).unwrap();
     assert_eq!(outside.verdict, Verdict::OutOfEnvelope);
     assert!(outside.short_circuited);
 }
@@ -43,7 +43,7 @@ fn exact_large_integer_contraction_does_not_overflow() {
         "curr_norm":170141183460469231731687303715884105727u128,
         "ratio_num":1,"ratio_den":2});
     let c = parse_contract(&contract(pred, None)).unwrap();
-    let out = evaluate(&c, EvidenceAssessment { well_formed:true, in_envelope:true }).unwrap();
+    let out = evaluate(&c, EvidenceAssessment::from_independent_verification(true, true)).unwrap();
     assert_eq!(out.verdict, Verdict::Pass);
 }
 
