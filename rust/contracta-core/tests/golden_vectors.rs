@@ -361,3 +361,25 @@ fn rust_v2_consumes_shared_manifest_rejection_vectors_with_exact_categories() {
         assert_eq!(error.code, vector["expected_code"].as_str().unwrap(), "{id}");
     }
 }
+
+
+#[test]
+fn rust_verified_contract_ast_is_detached_from_verifier_state() {
+    let root = "../../fixtures/v2/golden";
+    let source = fs::read(format!("{root}/minimal.contracta")).unwrap();
+    let manifest = fs::read(format!("{root}/minimal.manifest.json")).unwrap();
+    let vectors: Value = serde_json::from_slice(
+        &fs::read(format!("{root}/golden-vectors.json")).unwrap()
+    ).unwrap();
+    let verified = contracta_core::v2::verify_signed_contract(
+        &source, &manifest, vectors["trust_pin"].as_str().unwrap(), None
+    ).unwrap();
+
+    let mut detached = verified.ast().unwrap();
+    detached["identity"]["contract_id"] = Value::String("mutated".to_string());
+    assert_eq!(
+        verified.ast().unwrap()["identity"]["contract_id"],
+        "demo_contract",
+        "mutating a returned AST must not mutate verifier-owned state"
+    );
+}
