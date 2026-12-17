@@ -48,7 +48,7 @@ The run/contract binding prevents simple cross-run substitution, but does not pr
 
 Python built a dictionary from source policies, silently keeping the **last** policy for a duplicate `source_id`. Rust selected the **first** matching policy. Conflicting duplicate entries could therefore cause Python and Rust to verify the same source attestation under different trust policy content.
 
-**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. CI must pass on the final branch head before this fix is considered verified.
+**Fix:** Both implementations now reject empty or duplicate `source_id` values before selecting any policy. Python and Rust regression tests assert `SOURCE_POLICY`. CI passed on code commit `a617a92c7ce58013906ebc49f3928c01960b0c72` (Python: 60 tests; Rust: 36 tests across test targets). The later review-document-only commit does not change executable code.
 
 ### F-AT32-05 — Numeric and malformed-policy parity still needs a dedicated boundary catalogue
 
