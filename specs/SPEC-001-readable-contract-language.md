@@ -35,6 +35,14 @@ The trailer is optional. If any trailer path is present, ¶0.0 and all four fiel
 
 Encoding shape is not cryptographic verification. Zero-filled signature fixtures test shape only and MUST NOT be described as verified. A valid signature establishes only that the corresponding private key signed the canonical bytes; it does not establish that the key is trusted or authorized.
 
+### 5.1 Signer trust policy (experimental reference layer)
+
+The reference authorization layer accepts a versioned `SPEC-001-TRUST/1` policy containing unique key fingerprints, corresponding Ed25519 public keys, explicit authorization scopes, and a revocation flag. A signer is TRUSTED only when the document parses, its signature verifies, its embedded key and fingerprint match exactly one policy entry, that entry is not revoked, and the requested scope is explicitly listed.
+
+Unknown keys, malformed policies, malformed requested scopes, and invalid parse results produce ABSTAIN. A validly identified but revoked key, an unauthorized scope, or an invalid signature produces REJECTED. This authorization decision is separate from parser acceptance and cryptographic signature verification.
+
+The policy object is assumed to have been provisioned through an authenticated external channel. This module does not sign or authenticate policy files, establish a root of trust, implement key rotation/revocation distribution, or provide trusted time/replay protection. A caller-created policy object is not itself proof of authority.
+
 ## 6. Canonical representation
 Canonical UTF-8 JSON has lexicographically serialized object keys, no insignificant whitespace, direct UTF-8 characters, RFC 8259 string escaping, and nodes sorted by integer path tuple. The canonical object binds the delimiter contract identifier and each node's path (integer array) and text. Connector glyphs, blank lines, guide lines, and spacing around the first := outside quoted strings are excluded. Trailer hash and sig nodes are omitted; pub and key remain. SHA-256 is computed over canonical bytes. This draft defines a single root digest, not a Merkle tree.
 
