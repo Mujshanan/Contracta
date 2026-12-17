@@ -6,7 +6,6 @@ restore the database file, its directory, or its backups.
 """
 from __future__ import annotations
 
-import hashlib
 from contextlib import closing
 import os
 import re
@@ -48,6 +47,8 @@ class SQLitePolicyStateStore:
                 connection.execute(self._SCHEMA)
                 self._check_schema(connection)
                 connection.execute("PRAGMA wal_checkpoint(FULL)")
+            if os.name == "posix":
+                os.chmod(self.path, 0o600)
         except sqlite3.Error as exc:
             raise PolicyStateError("cannot initialize policy state database") from exc
 
