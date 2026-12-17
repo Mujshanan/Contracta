@@ -80,6 +80,16 @@
     {"id":"future_measurement","operation":"future_measurement","expected_code":"SOURCE_FRESHNESS"},
     {"id":"calibration_not_allowlisted","operation":"unknown_calibration","expected_code":"SOURCE_CALIBRATION"},
     {"id":"unit_not_allowlisted","operation":"unknown_unit","expected_code":"SOURCE_POLICY"},
-    {"id":"replayed_nonce","operation":"replay_nonce","expected_code":"SOURCE_REPLAY"}
+    {"id":"replayed_nonce","operation":"replay_nonce","expected_code":"SOURCE_REPLAY"},
+    {"id":"policy_max_age_bool","operation":"max_age_bool","expected_code":"SOURCE_POLICY"},
+    {"id":"policy_max_age_float","operation":"max_age_float","expected_code":"SOURCE_POLICY"},
+    {"id":"policy_max_age_overflow","operation":"max_age_overflow","expected_code":"SOURCE_POLICY"},
+    {"id":"policy_future_skew_negative","operation":"future_skew_negative","expected_code":"SOURCE_POLICY"},
+    {"id":"policy_future_skew_string","operation":"future_skew_string","expected_code":"SOURCE_POLICY"},
+    {"id":"timestamp_boolean","operation":"measured_at_bool","expected_code":"SOURCE_SCHEMA"},
+    {"id":"timestamp_float","operation":"measured_at_float","expected_code":"SOURCE_SCHEMA"},
+    {"id":"timestamp_negative","operation":"measured_at_negative","expected_code":"SOURCE_SCHEMA"},
+    {"id":"timestamp_i64_overflow","operation":"measured_at_overflow","expected_code":"SOURCE_SCHEMA"},
+    {"id":"trusted_time_negative","operation":"negative_now","expected_code":"SOURCE_TIME"}
   ]
 }
