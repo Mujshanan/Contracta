@@ -168,10 +168,10 @@ class ContractaV2ParserTests(unittest.TestCase):
                 "GRAMMAR_SEQUENCE",
             ),
             "missing_default": (
-                b"\\n".join(
+                b"\n".join(
                     line for line in body.splitlines()
                     if b"clause: default verdict: ABSTAIN when: default" not in line
-                ) + b"\\n",
+                ) + b"\n",
                 "STATIC_VALIDATION",
             ),
             "negative_evidence_bound": (
