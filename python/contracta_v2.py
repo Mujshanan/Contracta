@@ -145,7 +145,7 @@ def parse_manifest(raw: bytes) -> dict[str, Any]:
         if type(obj[key]) is not str or not DIGEST.fullmatch(obj[key]):
             reject("STATIC_VALIDATION", f"invalid digest in manifest field {key}")
     ident(obj["generator"], "generator")
-    if type(obj["generator_version"]) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}\\Z", obj["generator_version"]):
+    if type(obj["generator_version"]) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}\Z", obj["generator_version"]):
         reject("STATIC_VALIDATION", "generator_version must be a short ASCII version token")
     if canonical_json_bytes(obj) != raw:
         reject("CANONICALIZATION", "manifest is not canonical JSON")
