@@ -389,4 +389,13 @@ def parse_contract(source: str) -> ParseResult:
 
     canonical = _canonical(nodes, contract_id or "")
     digest = hashlib.sha256(canonical).hexdigest()
+    supplied_hash = trailer_values.get("0.1")
+    if supplied_hash and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", supplied_hash):
+        if supplied_hash.split(":", 1)[1].lower() != digest:
+            diagnostics.append(_diag(
+                "TRAILER_HASH_MISMATCH",
+                "Trailer SHA-256 does not match the canonical contract digest",
+                1, 1, 0,
+            ))
+            return ParseResult(contract_id, tuple(nodes), tuple(diagnostics), None, None)
     return ParseResult(contract_id, tuple(nodes), (), canonical, digest)
