@@ -37,7 +37,8 @@ _SECTION_HEADERS = (
     "¶5.0 guarantees:",
 )
 _CLAUSE_RE = re.compile(r"^¶([1-5])\.(\d+|#) (├──|└──) (.+)$")
-_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
+_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+_VAR_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _SIGNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _RANGE_RE = re.compile(r"^([\[(])([0-9]+), ([0-9]+)([\])])$")
 _CMP_RULE_RE = re.compile(
@@ -95,7 +96,7 @@ def _read_section(lines: list[str], cursor: int, section: int,
     if cursor >= len(lines) or lines[cursor] != header:
         _fail(f"expected section header {header!r}")
     cursor += 1
-    clauses: list[str] = []
+    clauses: list[tuple[str, str]] = []
     while cursor < len(lines) and not lines[cursor].startswith("¶"):
         _fail(f"unexpected content in section {section} at line {cursor + 1}")
     while cursor < len(lines):
@@ -113,7 +114,7 @@ def _read_section(lines: list[str], cursor: int, section: int,
         expected_connector = "└──" if index == "#" else "├──"
         if connector != expected_connector:
             _fail(f"incorrect tree connector at line {cursor + 1}")
-        clauses.append((index, content))  # type: ignore[arg-type]
+        clauses.append((index, content))
         cursor += 1
     if not clauses or clauses[-1][0] != "#":
         _fail(f"section {section} is missing its content-bearing ¶# close")
@@ -195,7 +196,7 @@ def parse_contract_body(body: str) -> dict[str, Any]:
         if ": " not in content:
             _fail("invalid evidence declaration")
         variable, interval = content.split(": ", 1)
-        if not _NAME_RE.fullmatch(variable) or variable in evidence:
+        if not _VAR_RE.fullmatch(variable) or variable in evidence:
             _fail(f"invalid or duplicate evidence variable {variable!r}")
         evidence[variable] = _parse_interval(variable, interval)
 
