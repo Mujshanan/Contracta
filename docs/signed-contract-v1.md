@@ -81,7 +81,7 @@ The signed document trailer has exactly four lines:
 
 The key line is the SHA-256 fingerprint of the embedded raw 32-byte public key. It is not an independent trust anchor. Verification MUST also receive expected_fingerprint from an out-of-band trusted channel and require exact equality before accepting the signature.
 
-The private key must never be embedded in the contract or its digest. Production private keys should be held in a hardware token or an appropriately protected secret store. The repository's tests generate ephemeral keys and do not publish private key material.
+The private key must never be embedded in the contract or its digest. Production private keys should be held in a hardware token or an appropriately protected secret store. The repository's tests generate ephemeral keys and do not publish private key material. The committed bar-step-check sample is signed by a one-off test key whose private key is not retained. Its adjacent fingerprint file is a fixture pin for reproducibility tests, not an independent production trust channel.
 
 ## 6. API boundary
 
