@@ -344,5 +344,38 @@ class ContractaV2ParserTests(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, vector["expected_code"])
 
 
+    def test_shared_signed_rejection_vectors_match_protocol_categories(self):
+        vectors = json.loads(read("signed-rejection-vectors.json"))
+        self.assertEqual(vectors["profile"], "contracta.v2.signed-rejection-vectors")
+        source = self.source
+        manifest = self.manifest
+        pin = self.pin
+        for vector in vectors["vectors"]:
+            with self.subTest(vector=vector["id"]):
+                target = vector["target"]
+                operation = vector["operation"]
+                if target == "source":
+                    value = source.decode("ascii")
+                elif target == "manifest":
+                    value = manifest.decode("ascii")
+                elif target == "trust_pin":
+                    value = pin
+                else:
+                    self.fail(f"unsupported target: {target}")
+                if operation == "replace":
+                    self.assertIn(vector["from"], value)
+                    value = value.replace(vector["from"], vector["to"], 1)
+                elif operation == "append":
+                    value += vector["to"]
+                else:
+                    self.fail(f"unsupported operation: {operation}")
+                candidate_source = value.encode("ascii") if target == "source" else source
+                candidate_manifest = value.encode("ascii") if target == "manifest" else manifest
+                candidate_pin = value if target == "trust_pin" else pin
+                with self.assertRaises(ContractaV2Error) as ctx:
+                    verify_signed_contract(candidate_source, candidate_manifest, candidate_pin)
+                self.assertEqual(ctx.exception.code, vector["expected_code"])
+
+
 if __name__ == "__main__":
     unittest.main()
