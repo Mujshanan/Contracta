@@ -1,6 +1,5 @@
-//! Single-request worker for a trusted supervisor.
-//! Run this binary under a dedicated OS identity. The supervisor must fix the
-//! trust-config path and ledger path; never let an untrusted client choose either.
+//! Rust verifier worker and Linux Unix-domain-socket service.
+//! Deploy under a dedicated OS identity; the supervisor fixes the trust config.
 use contracta_core::execution_sources::verify_execution_provenance_with_sources_typed_and_ledger;
 use contracta_core::execution_verdict::recalculate_execution_log;
 use contracta_core::nonce_ledger::NonceLedger;
@@ -10,7 +9,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const MAX_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
@@ -26,7 +25,7 @@ struct Request {
     source_attestations_hex: Vec<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct SourcePolicy {
     source_id: String,
@@ -39,7 +38,7 @@ struct SourcePolicy {
     future_skew_seconds: i64,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct TrustConfig {
     contract_signer_fingerprint: String,
@@ -49,6 +48,7 @@ struct TrustConfig {
     evaluator_semantic_version: String,
     source_policies: Vec<SourcePolicy>,
     nonce_ledger_path: PathBuf,
+    allowed_client_uids: Vec<u32>,
 }
 
 fn decode_hex(s: &str, label: &str, limit: usize) -> Result<Vec<u8>, String> {
@@ -66,7 +66,7 @@ fn now_unix() -> Result<i64, String> {
     i64::try_from(n).map_err(|e| e.to_string())
 }
 
-fn run(request: Request, config: TrustConfig) -> Result<Value, (String, String)> {
+fn run(request: Request, config: &TrustConfig) -> Result<Value, (String, String)> {
     if config.evaluator_semantic_version.is_empty()
         || !config.allowed_evaluator_versions.iter().any(|v| v == &config.evaluator_semantic_version) {
         return Err(("EVAL_EVALUATOR_POLICY".into(), "configured evaluator semantic version is not allowlisted".into()));
@@ -93,8 +93,6 @@ fn run(request: Request, config: TrustConfig) -> Result<Value, (String, String)>
         .map_err(|e| (e.code.into(), e.message))?;
     let now = now_unix().map_err(|e| ("TRUSTED_TIME".into(), e))?;
 
-    // This is the capability-issuing boundary. The ledger commits every nonce
-    // atomically before a verified bundle is returned to the recalculator.
     let evidence = verify_execution_provenance_with_sources_typed_and_ledger(
         &log, &authorization, &checkpoint, &attestations,
         &config.authorizer_fingerprint, &config.checkpoint_fingerprint,
@@ -120,49 +118,148 @@ fn run(request: Request, config: TrustConfig) -> Result<Value, (String, String)>
     }))
 }
 
-fn main() {
-    let result = (|| -> Result<Value, (String, String)> {
-        let mut args = std::env::args_os().skip(1);
-        let flag = args.next().ok_or_else(|| ("CONFIG".into(), "expected --trust-config PATH".into()))?;
-        let path = args.next().ok_or_else(|| ("CONFIG".into(), "missing trust config path".into()))?;
-        if flag != "--trust-config" || args.next().is_some() {
-            return Err(("CONFIG".into(), "only --trust-config PATH is accepted".into()));
-        }
-        let config_path = PathBuf::from(path);
-        let metadata = std::fs::symlink_metadata(&config_path)
-            .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > MAX_CONFIG_BYTES {
-            return Err(("TRUST_CONFIG".into(), "trust config must be a bounded regular non-symlink file".into()));
-        }
-        let config_bytes = std::fs::read(&config_path).map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
-        let config: TrustConfig = serde_json::from_slice(&config_bytes)
-            .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
-        let canonical_config = serde_json::to_vec(&config)
-            .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
-        if canonical_config != config_bytes {
-            return Err(("TRUST_CONFIG".into(), "trust config must be canonical JSON (also rejects duplicate map keys)".into()));
-        }
-        if config.nonce_ledger_path.as_os_str().is_empty() || !config.nonce_ledger_path.is_absolute() {
-            return Err(("TRUST_CONFIG".into(), "nonce ledger path must be absolute".into()));
-        }
+fn response(input: &[u8], config: &TrustConfig) -> Value {
+    if input.len() > MAX_REQUEST_BYTES {
+        return json!({"ok": false, "code": "REQUEST_LIMIT", "message": "request exceeds 8 MiB"});
+    }
+    match serde_json::from_slice::<Request>(input) {
+        Ok(request) => match run(request, config) {
+            Ok(value) => value,
+            Err((code, message)) => json!({"ok": false, "code": code, "message": message}),
+        },
+        Err(e) => json!({"ok": false, "code": "REQUEST_SCHEMA", "message": e.to_string()}),
+    }
+}
 
-        let mut input = Vec::new();
-        io::stdin().take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input)
-            .map_err(|e| ("REQUEST_IO".into(), e.to_string()))?;
-        if input.len() > MAX_REQUEST_BYTES {
-            return Err(("REQUEST_LIMIT".into(), "request exceeds 8 MiB".into()));
+fn load_config(path: &std::path::Path) -> Result<TrustConfig, (String, String)> {
+    let metadata = std::fs::symlink_metadata(path)
+        .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > MAX_CONFIG_BYTES {
+        return Err(("TRUST_CONFIG".into(), "trust config must be a bounded regular non-symlink file".into()));
+    }
+    let bytes = std::fs::read(path).map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
+    let config: TrustConfig = serde_json::from_slice(&bytes)
+        .map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))?;
+    if serde_json::to_vec(&config).map_err(|e| ("TRUST_CONFIG".into(), e.to_string()))? != bytes {
+        return Err(("TRUST_CONFIG".into(), "trust config must be canonical JSON (also rejects duplicate map keys)".into()));
+    }
+    if config.nonce_ledger_path.as_os_str().is_empty() || !config.nonce_ledger_path.is_absolute() {
+        return Err(("TRUST_CONFIG".into(), "nonce ledger path must be absolute".into()));
+    }
+    Ok(config)
+}
+
+#[cfg(target_os = "linux")]
+fn peer_uid(stream: &std::os::unix::net::UnixStream) -> Result<u32, String> {
+    use std::os::fd::AsRawFd;
+    let mut credentials: libc::ucred = unsafe { std::mem::zeroed() };
+    let mut length = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let rc = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut credentials as *mut _ as *mut libc::c_void,
+            &mut length,
+        )
+    };
+    if rc != 0 { return Err(io::Error::last_os_error().to_string()); }
+    Ok(credentials.uid)
+}
+
+#[cfg(target_os = "linux")]
+fn serve(config: TrustConfig, socket_path: PathBuf) -> Result<(), (String, String)> {
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::thread;
+
+    if !socket_path.is_absolute() {
+        return Err(("SOCKET_CONFIG".into(), "socket path must be absolute".into()));
+    }
+    if config.allowed_client_uids.is_empty() {
+        return Err(("SOCKET_CONFIG".into(), "at least one allowed client UID must be configured".into()));
+    }
+    if std::fs::symlink_metadata(&socket_path).is_ok() {
+        return Err(("SOCKET_CONFIG".into(), "refusing to replace an existing socket/path".into()));
+    }
+    let listener = UnixListener::bind(&socket_path).map_err(|e| ("SOCKET_BIND".into(), e.to_string()))?;
+    std::fs::set_permissions(&socket_path, std::fs::Permissions::from_mode(0o660))
+        .map_err(|e| ("SOCKET_PERMISSIONS".into(), e.to_string()))?;
+
+    for incoming in listener.incoming() {
+        let mut stream = match incoming { Ok(s) => s, Err(_) => continue };
+        let config = config.clone();
+        thread::spawn(move || {
+            let uid = match peer_uid(&stream) {
+                Ok(uid) if config.allowed_client_uids.contains(&uid) => uid,
+                Ok(_) => {
+                    let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_DENIED","message":"peer UID is not authorized"}));
+                    let _ = stream.write_all(b"\n");
+                    return;
+                }
+                Err(e) => {
+                    let _ = serde_json::to_writer(&mut stream, &json!({"ok":false,"code":"IPC_PEER_IDENTITY","message":e}));
+                    let _ = stream.write_all(b"\n");
+                    return;
+                }
+            };
+            let _peer_uid = uid;
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
+            let mut input = Vec::new();
+            let read_result = (&mut stream).take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input);
+            let output = match read_result {
+                Ok(_) => response(&input, &config),
+                Err(e) => json!({"ok":false,"code":"REQUEST_IO","message":e.to_string()}),
+            };
+            let _ = serde_json::to_writer(&mut stream, &output);
+            let _ = stream.write_all(b"\n");
+            let _ = stream.flush();
+        });
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn serve(_config: TrustConfig, _socket_path: PathBuf) -> Result<(), (String, String)> {
+    Err(("IPC_UNSUPPORTED".into(), "peer-credential Unix socket service currently requires Linux".into()))
+}
+
+fn main() {
+    let result = (|| -> Result<(), (String, String)> {
+        let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+        let (serve_mode, config_path, socket_path) = if args.first().map(|x| x == "--serve").unwrap_or(false) {
+            if args.len() != 5 || args[1] != "--trust-config" || args[3] != "--socket" {
+                return Err(("CONFIG".into(), "usage: contracta-verifier --serve --trust-config PATH --socket ABSOLUTE_PATH".into()));
+            }
+            (true, PathBuf::from(&args[2]), Some(PathBuf::from(&args[4])))
+        } else {
+            if args.len() != 2 || args[0] != "--trust-config" {
+                return Err(("CONFIG".into(), "usage: contracta-verifier --trust-config PATH".into()));
+            }
+            (false, PathBuf::from(&args[1]), None)
+        };
+        let config = load_config(&config_path)?;
+        if serve_mode {
+            serve(config, socket_path.unwrap())
+        } else {
+            let mut input = Vec::new();
+            io::stdin().take((MAX_REQUEST_BYTES + 1) as u64).read_to_end(&mut input)
+                .map_err(|e| ("REQUEST_IO".into(), e.to_string()))?;
+            let output = response(&input, &config);
+            let mut stdout = io::BufWriter::new(io::stdout().lock());
+            serde_json::to_writer(&mut stdout, &output).map_err(|e| ("RESPONSE".into(), e.to_string()))?;
+            stdout.write_all(b"\n").map_err(|e| ("RESPONSE".into(), e.to_string()))?;
+            stdout.flush().map_err(|e| ("RESPONSE".into(), e.to_string()))?;
+            Ok(())
         }
-        let request: Request = serde_json::from_slice(&input)
-            .map_err(|e| ("REQUEST_SCHEMA".into(), e.to_string()))?;
-        run(request, config)
     })();
 
-    let output = match result {
-        Ok(value) => value,
-        Err((code, message)) => json!({"ok": false, "code": code, "message": message}),
-    };
-    let mut stdout = io::BufWriter::new(io::stdout().lock());
-    let _ = serde_json::to_writer(&mut stdout, &output);
-    let _ = stdout.write_all(b"\n");
-    let _ = stdout.flush();
+    if let Err((code, message)) = result {
+        let mut stdout = io::BufWriter::new(io::stdout().lock());
+        let _ = serde_json::to_writer(&mut stdout, &json!({"ok":false,"code":code,"message":message}));
+        let _ = stdout.write_all(b"\n");
+        let _ = stdout.flush();
+        std::process::exit(2);
+    }
 }
