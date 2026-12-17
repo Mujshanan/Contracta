@@ -62,7 +62,7 @@ def canonical_policy_bytes(policy: TrustPolicy, sequence: int) -> bytes:
                 "fingerprint_sha256": entry.fingerprint_sha256,
                 "public_key_hex": entry.public_key_hex.lower(),
                 "revoked": entry.revoked,
-                "scopes": list(entry.scopes),
+                "scopes": sorted(entry.scopes),
             }
             for entry in sorted(policy.keys, key=lambda item: item.fingerprint_sha256)
         ],
