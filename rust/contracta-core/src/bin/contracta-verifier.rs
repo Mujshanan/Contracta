@@ -381,4 +381,39 @@ mod tests {
         drop(client); drop(server); drop(listener);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn challenge_issuance_requires_service_mode_and_returns_one_time_token() {
+        let ledger_path = std::env::temp_dir().join(format!("contracta-worker-challenge-{}.sqlite", std::process::id()));
+        let mut quantities = BTreeMap::new();
+        quantities.insert("displacement".to_string(), vec!["mm".to_string()]);
+        let policy = SourcePolicy {
+            source_id: "sensor-A".into(),
+            fingerprint: "sha256:test".into(),
+            quantities,
+            allowed_methods: vec!["method-v1".into()],
+            allowed_calibration_digests: vec!["sha256:calibration".into()],
+            expected_nonce: String::new(),
+            max_age_seconds: 300,
+            future_skew_seconds: 5,
+        };
+        let config = TrustConfig {
+            contract_signer_fingerprint: "sha256:contract".into(),
+            authorizer_fingerprint: "sha256:authorizer".into(),
+            checkpoint_fingerprint: "sha256:checkpoint".into(),
+            allowed_evaluator_versions: vec!["contracta.v2.evaluator.v1".into()],
+            evaluator_semantic_version: "contracta.v2.evaluator.v1".into(),
+            source_policies: vec![policy],
+            nonce_ledger_path: ledger_path.clone(),
+            allowed_client_uids: vec![unsafe { libc::getuid() }],
+        };
+        let request = br#"{"operation":"issue_challenge","source_id":"sensor-A","ttl_seconds":120}"#;
+        assert_eq!(response(request, &config, false)["code"], "IPC_REQUIRED");
+        let issued = response(request, &config, true);
+        assert_eq!(issued["ok"], true);
+        let nonce = issued["nonce"].as_str().unwrap();
+        assert_eq!(nonce.len(), 64);
+        assert_eq!(issued["expires_at_unix"].as_i64().unwrap() - issued["issued_at_unix"].as_i64().unwrap(), 120);
+        let _ = std::fs::remove_file(ledger_path);
+    }
+
 }
