@@ -1,0 +1,85 @@
+{
+  "profile": "contracta.v2.source-attestation-v1-fixtures",
+  "now_unix": 1797508800,
+  "trusted_source_policies": [
+    {
+      "source_id": "sensor_lab_01",
+      "fingerprint": "sha256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+      "quantities": {"displacement": ["mm"]},
+      "allowed_methods": ["laser-gauge-v2"],
+      "allowed_calibration_digests": ["sha256:3333333333333333333333333333333333333333333333333333333333333333"],
+      "max_age_seconds": 3600,
+      "future_skew_seconds": 60,
+      "expected_nonce": "challenge-20261217-0001"
+    }
+  ],
+  "trusted_authorizer_fingerprint": "sha256:21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+  "trusted_checkpoint_fingerprint": "sha256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+  "allowed_evaluator_versions": ["contracta.v2.evaluator.v1"],
+  "valid_attestation": {
+    "protocol_version": "contracta.v2.source-attestation.v1",
+    "attestation_id": "att_demo_001",
+    "source_id": "sensor_lab_01",
+    "source_fingerprint": "sha256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+    "run_id": "run_source_demo_001",
+    "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "evidence_id": "evidence_displacement_001",
+    "quantity": "displacement",
+    "unit": "mm",
+    "value_decimal": "12.5",
+    "uncertainty_decimal": "0.2",
+    "measured_at_unix": 1797508680,
+    "calibration_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "method_id": "laser-gauge-v2",
+    "nonce": "challenge-20261217-0001",
+    "public_key": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+    "signature": "daebe7c60c95190c3262a1196e053f97b28945a19af88519dbce9cd06a9eff6c669f302ce9305340b2c3745d46dc509da03d93ddaa2bb74f76bf7d34b757fb0f"
+  },
+  "attestation_digest": "sha256:1c62098b5559c8a503248eb0f868793f40330843d8712a04e0d6c9f7ca22f276",
+  "evidence_digest": "sha256:61a27f7b233fbf9f549f8537a5d258542f813ea72aa89f07dba5ea47f9639b62",
+  "valid_record": {
+    "protocol_version": "contracta.v2.execution-log.v1",
+    "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+    "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "run_id": "run_source_demo_001",
+    "evidence_digest": "sha256:61a27f7b233fbf9f549f8537a5d258542f813ea72aa89f07dba5ea47f9639b62",
+    "source_attestations": ["sha256:1c62098b5559c8a503248eb0f868793f40330843d8712a04e0d6c9f7ca22f276"],
+    "selected_clause": "pass_displacement",
+    "verdict": "PASS",
+    "assurance_grade": "SOURCE_ATTESTED",
+    "step_index": 0,
+    "previous_closure_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "closure_digest": "sha256:9359e810ca4b1f7f493aee676275a6ca70b6a808adbabb3701abb3c1d9649708"
+  },
+  "valid_authorization": {
+    "protocol_version": "contracta.v2.run-authorization.v1",
+    "authorization_id": "auth_source_demo_001",
+    "run_id": "run_source_demo_001",
+    "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "evaluator_semantic_version": "contracta.v2.evaluator.v1",
+    "evidence_digest": "sha256:61a27f7b233fbf9f549f8537a5d258542f813ea72aa89f07dba5ea47f9639b62",
+    "authorizer_fingerprint": "sha256:21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+    "public_key": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    "signature": "2458db46bba84c5f4eb5bd661b268d817017179a4e05072b787e07e98eb0399fc5bf6fe6b91750c95c8f3b347f51ef81432068019e060ec5cd1b3f3498f34f09"
+  },
+  "valid_checkpoint": {
+    "protocol_version": "contracta.v2.execution-checkpoint.v1",
+    "run_id": "run_source_demo_001",
+    "contract_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "record_count": 1,
+    "final_step_index": 0,
+    "final_closure_digest": "sha256:9359e810ca4b1f7f493aee676275a6ca70b6a808adbabb3701abb3c1d9649708",
+    "signer_fingerprint": "sha256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+    "public_key": "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025",
+    "signature": "ff494b5f2396c4522a32413b05289fe020751c8b169d60af124232fbc334264982e584c12688a9c153df72a9cc7bc9deb4bbf2f2ed20f6bfd701d25284af4d04"
+  },
+  "negative_vectors": [
+    {"id":"source_signature_tamper","operation":"tamper_signature","expected_code":"SOURCE_SIGNATURE"},
+    {"id":"untrusted_source_key","operation":"wrong_source_pin","expected_code":"SOURCE_TRUST"},
+    {"id":"expired_measurement","operation":"expired_measurement","expected_code":"SOURCE_FRESHNESS"},
+    {"id":"future_measurement","operation":"future_measurement","expected_code":"SOURCE_FRESHNESS"},
+    {"id":"calibration_not_allowlisted","operation":"unknown_calibration","expected_code":"SOURCE_CALIBRATION"},
+    {"id":"unit_not_allowlisted","operation":"unknown_unit","expected_code":"SOURCE_POLICY"},
+    {"id":"replayed_nonce","operation":"replay_nonce","expected_code":"SOURCE_REPLAY"}
+  ]
+}
